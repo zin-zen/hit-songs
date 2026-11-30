@@ -156,3 +156,5 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 #offset { flex-wrap: wrap; }
 #offset button { padding: 6px 9px; }
 #k-beat { margin-top: 22px; font-size: 13px; padding: 9px 16px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; }
+#k-beat { display: none; margin-top: 14px; font-size: 13px; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.16); color: #fff; }
+#lv.v-karaoke #k-beat { display: inline-block; }

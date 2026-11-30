@@ -225,7 +225,15 @@ function frame() {
   $('#bar-fill').style.width = Math.min(100, (p / total) * 100) + '%';
   $('#t-cur').textContent = fmtTime(p);
   if (mode() === 'ext' && clock.running && p > total + 4000) { clock.base = total; clock.running = false; updateChrome(); }
-  if (!lines.length) { if (view !== 'lyrics') { $('#k-cur span').textContent = ''; $('#disc-line').textContent = ''; } return; }
+  if (!lines.length) {
+    if (view !== 'lyrics') {
+      $('#k-prev').textContent = $('#k-next').textContent = $('#k-next2').textContent = '';
+      $('#k-cur').firstElementChild.textContent = lyricsFor === state.song.id ? 'Bài này chưa có lời chạy theo nhạc' : '';
+      $('#k-cur').firstElementChild.style.setProperty('--p', '0%');
+      $('#disc-line').textContent = '';
+    }
+    return;
+  }
   const i = findLine(lines, p + offsetMs());
   if (view === 'karaoke' && i >= 0) {
     const t0 = lines[i].t, t1 = i + 1 < lines.length ? lines[i + 1].t : t0 + 5000;
@@ -248,46 +256,49 @@ function frame() {
 
 /* ---------- Chế độ xem: Lời / Đĩa / Karaoke ---------- */
 let view = LS.get('view', 'lyrics');
-const BEAT_RE = /karaoke|instrumental|beat|off\s*vocal|backing|inst\b/i;
-async function findBeat(song) {
-  const cached = LS.get('beat:' + song.id);
-  if (cached) return cached;
+const BEAT_RE = /instrumental|beat|off[\s-]*vocal|no[\s-]*vocal|karaoke|backing|inst\b/i;
+const BAD_RE = /with\s*(lead\s*)?vocal|guide|cover|remix|live|reaction|lyrics?\s*video|official\s*(music\s*)?video|\bmv\b|sped|slowed|nightcore/i;
+async function findBeats(song) {
+  const cached = LS.get('beats:' + song.id);
+  if (cached && cached.length) return cached;
   const key = window.YT_KEY; if (!key) throw new Error('nokey');
   const { artist, name } = splitTitle(song);
-  const q = `${name} ${firstArtist(artist)} karaoke instrumental`;
-  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 10, q, key }));
+  const q = `${name} ${firstArtist(artist)} instrumental karaoke beat`;
+  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 15, q, key }));
   const sj = await sr.json(); if (!sr.ok) throw new Error((sj.error && sj.error.message) || sr.status);
   const ids = (sj.items || []).map((x) => x.id.videoId).filter(Boolean);
-  if (!ids.length) return null;
+  if (!ids.length) return [];
   const vr = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,contentDetails', id: ids.join(','), key }));
   const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
-  const tol = Math.max(40, song.duration * 0.25);
-  const nn = normalize(name);
-  const c = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }))
-    .filter((v) => BEAT_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
-    .map((v) => ({ ...v, score: (normalize(v.title).includes(nn) ? 0 : 1000) + Math.abs(v.duration - song.duration) }))
-    .sort((x, y) => x.score - y.score);
-  if (!c.length) return null;
-  const b = { id: c[0].id, duration: c[0].duration };
-  LS.set('beat:' + song.id, b);
-  return b;
+  const tol = Math.max(40, song.duration * 0.25), nn = normalize(name);
+  const list = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }))
+    .filter((v) => BEAT_RE.test(v.title) && !BAD_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
+    .map((v) => ({ ...v, score: (normalize(v.title).includes(nn) ? 0 : 1000) + (/instrumental|off[\s-]*vocal|no[\s-]*vocal/i.test(v.title) ? 0 : 200) + Math.abs(v.duration - song.duration) }))
+    .sort((x, y) => x.score - y.score).slice(0, 5).map((v) => ({ id: v.id, title: v.title, duration: v.duration }));
+  if (list.length) LS.set('beats:' + song.id, list);
+  return list;
 }
-async function useBeat(song, start) {
+async function useBeat(song, start, idx) {
   if (mode() !== 'yt') { toast('Karaoke beat chỉ dùng khi phát trong app'); return; }
   toast('Đang tìm bản beat...', 8000);
-  let b = null, err = '';
-  try { b = await findBeat(song); } catch (e) { err = String(e.message || e); }
+  let list = [], err = '';
+  try { list = await findBeats(song); } catch (e) { err = String(e.message || e); }
   if (state.song !== song || view !== 'karaoke') return;
-  if (b) {
+  if (list.length) {
+    let i = idx == null ? LS.get('beatI:' + song.id, 0) : idx;
+    i = ((i % list.length) + list.length) % list.length;
+    LS.set('beatI:' + song.id, i);
+    const b = list[i];
     state.beat = b; ensureYT(b.id, start || 0);
     $('#t-all').textContent = fmtTime(b.duration * 1000);
-    toast('Đang phát bản beat');
+    toast(`Bản beat ${i + 1}/${list.length}: ${b.title}`.slice(0, 80), 4500);
   } else {
     state.beat = null; try { yt && yt.pauseVideo(); } catch {}
-    toast(err === 'nokey' ? 'Cần khóa tìm kiếm YouTube (config.js) để tìm bản beat' : /quota/i.test(err) ? 'Hôm nay hết lượt tìm YouTube' : 'Không tìm thấy bản beat của bài này', 5000);
+    toast(err === 'nokey' ? 'Cần khóa tìm kiếm YouTube (config.js) để tìm bản beat' : /quota/i.test(err) ? 'Hôm nay hết lượt tìm YouTube' : 'Không tìm thấy bản beat không giọng của bài này', 5000);
   }
   showOffset(); curLine = -2; updateChrome();
 }
+$('#k-beat').onclick = () => { if (state.song) useBeat(state.song, Math.max(0, pos() / 1000), LS.get('beatI:' + state.song.id, 0) + 1); };
 function leaveBeat() {
   if (!state.beat || !state.song) return;
   const t = Math.max(0, pos() / 1000);
