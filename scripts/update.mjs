@@ -112,7 +112,7 @@ async function fetchVideos(ids) {
 }
 
 const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const MAX_LOOKUPS = 45; // mỗi lần tra tên trên YouTube tốn 100 điểm quota
+const MAX_LOOKUPS = 30; // mỗi lần tra tên trên YouTube tốn 100 điểm quota
 
 // Lấy bài đang hot từ Deezer và Apple Music (miễn phí, không cần khoá). Lỗi thì bỏ qua.
 async function chartTracks() {
@@ -178,7 +178,8 @@ async function collectCandidateIds(known = []) {
     }
   };
   const thisYear = new Date().getUTCFullYear();
-  for (let y = FIRST_YEAR; y <= thisYear; y++) {
+  const bigLib = known.length >= 500; // thư viện đã đầy: chỉ quét 2 năm gần nhất để tiết kiệm quota
+  for (let y = bigLib ? thisYear - 1 : FIRST_YEAR; y <= thisYear; y++) {
     const range = { publishedAfter: `${y}-01-01T00:00:00Z`, publishedBefore: `${y + 1}-01-01T00:00:00Z` };
     const regions = y >= thisYear - 1 ? SEARCH_REGIONS : ['US'];
     for (const q of SEARCH_QUERIES) {
@@ -228,7 +229,7 @@ async function collectCandidateIds(known = []) {
     (await searchIds({ q, regionCode: 'VN', relevanceLanguage: 'vi', publishedAfter: yearStart })).forEach((id) => { ids.add(id); vn.add(id); });
   }
   // 3) Theo thể loại (mọi thời đại)
-  for (const g of GENRES) (await searchIds({ q: `${g} official music video`, regionCode: 'US' })).forEach((id) => ids.add(id));
+  if (!bigLib) for (const g of GENRES) (await searchIds({ q: `${g} official music video`, regionCode: 'US' })).forEach((id) => ids.add(id));
   return { ids, hot, vn };
 }
 
