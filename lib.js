@@ -14,6 +14,9 @@
   function splitTitle(song) {
     const t = String(song.title || '')
       .replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '')
+      .replace(/\s*[|｜]\s*(official|lyrics?|m\/?v|audio|visuali[sz]er|music video)\b.*$/i, '')
+      .replace(/\s+[Il]\s+(official|lyrics?|m\/?v|audio)\b.*$/i, '')
+      .replace(/\s+[|｜]\s+/g, ' - ')
       .replace(/\s+/g, ' ')
       .trim();
     const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
