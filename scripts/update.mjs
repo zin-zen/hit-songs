@@ -1,0 +1,163 @@
+// Cập nhật danh sách bài hát tiếng Anh có >= 1 triệu like (YouTube Data API v3).
+// Chạy: YOUTUBE_API_KEY=xxx node scripts/update.mjs
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+
+const KEY = process.env.YOUTUBE_API_KEY;
+if (!KEY) {
+  console.error('Thiếu biến môi trường YOUTUBE_API_KEY');
+  process.exit(1);
+}
+
+const MIN_LIKES = 1_000_000;
+const MIN_SEC = 90;
+const MAX_SEC = 600;
+const CHART_REGIONS = ['US', 'GB', 'AU', 'CA', 'IE', 'NZ'];
+const SEARCH_REGIONS = ['US', 'GB'];
+const SEARCH_QUERIES = ['official music video', 'official audio'];
+const OUT = 'data/songs.json';
+const BLOCK = 'data/blocklist.json'; // mảng id video muốn loại bỏ (tuỳ chọn)
+const API = 'https://www.googleapis.com/youtube/v3';
+
+async function api(path, params) {
+  const url = new URL(`${API}/${path}`);
+  for (const [k, v] of Object.entries({ ...params, key: KEY })) url.searchParams.set(k, v);
+  const res = await fetch(url);
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`${path} ${res.status}: ${body.slice(0, 300)}`);
+  }
+  return res.json();
+}
+
+async function readJson(file, fallback) {
+  try {
+    return JSON.parse(await readFile(file, 'utf8'));
+  } catch {
+    return fallback;
+  }
+}
+
+function parseDuration(iso = '') {
+  const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return 0;
+  return (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0);
+}
+
+const NON_LATIN = /[Ѐ-ӿ֐-ۿऀ-෿฀-๿぀-ヿ㐀-鿿가-힯]/;
+
+export function isEligible(v) {
+  const likes = Number(v.statistics?.likeCount || 0);
+  if (likes < MIN_LIKES) return false;
+  const sec = parseDuration(v.contentDetails?.duration);
+  if (sec < MIN_SEC || sec > MAX_SEC) return false;
+  const s = v.snippet || {};
+  const lang = (s.defaultAudioLanguage || s.defaultLanguage || '').toLowerCase();
+  if (lang) return lang.startsWith('en');
+  // Không khai báo ngôn ngữ: loại tiêu đề/kênh có chữ không phải Latin
+  return !NON_LATIN.test(`${s.title} ${s.channelTitle}`);
+}
+
+function toSong(v, prev) {
+  const s = v.snippet;
+  const now = new Date().toISOString();
+  return {
+    id: v.id,
+    title: s.title,
+    artist: s.channelTitle.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim(),
+    thumb: s.thumbnails?.medium?.url || s.thumbnails?.default?.url || '',
+    likes: Number(v.statistics.likeCount),
+    views: Number(v.statistics.viewCount || 0),
+    duration: parseDuration(v.contentDetails.duration),
+    published: s.publishedAt,
+    addedAt: prev?.addedAt || now,
+  };
+}
+
+async function fetchVideos(ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 50) {
+    const data = await api('videos', {
+      part: 'snippet,statistics,contentDetails',
+      id: ids.slice(i, i + 50).join(','),
+      maxResults: 50,
+    });
+    out.push(...data.items);
+  }
+  return out;
+}
+
+async function collectCandidateIds() {
+  const ids = new Set();
+  // 1) Bảng xếp hạng âm nhạc phổ biến theo từng quốc gia nói tiếng Anh
+  for (const regionCode of CHART_REGIONS) {
+    let pageToken;
+    for (let page = 0; page < 2; page++) {
+      try {
+        const data = await api('videos', {
+          part: 'id',
+          chart: 'mostPopular',
+          videoCategoryId: '10',
+          regionCode,
+          maxResults: 50,
+          ...(pageToken ? { pageToken } : {}),
+        });
+        data.items.forEach((x) => ids.add(x.id));
+        pageToken = data.nextPageToken;
+        if (!pageToken) break;
+      } catch (e) {
+        console.warn(`Chart ${regionCode} lỗi:`, e.message);
+        break;
+      }
+    }
+  }
+  // 2) Tìm bài mới phát hành gần đây có lượt xem cao
+  const after = new Date(Date.now() - 45 * 864e5).toISOString();
+  for (const regionCode of SEARCH_REGIONS) {
+    for (const q of SEARCH_QUERIES) {
+      try {
+        const data = await api('search', {
+          part: 'id',
+          type: 'video',
+          q,
+          order: 'viewCount',
+          videoCategoryId: '10',
+          relevanceLanguage: 'en',
+          regionCode,
+          publishedAfter: after,
+          maxResults: 50,
+        });
+        data.items.forEach((x) => x.id?.videoId && ids.add(x.id.videoId));
+      } catch (e) {
+        console.warn(`Search ${regionCode}/${q} lỗi:`, e.message);
+      }
+    }
+  }
+  return ids;
+}
+
+async function main() {
+  const lib = await readJson(OUT, { songs: [] });
+  const block = new Set(await readJson(BLOCK, []));
+  const prevById = new Map((lib.songs || []).map((s) => [s.id, s]));
+
+  const ids = await collectCandidateIds();
+  prevById.forEach((_, id) => ids.add(id)); // làm mới số liệu của bài đã có
+  block.forEach((id) => ids.delete(id));
+  console.log(`Kiểm tra ${ids.size} video...`);
+
+  const videos = await fetchVideos([...ids]);
+  const songs = videos.filter(isEligible).map((v) => toSong(v, prevById.get(v.id)));
+  songs.sort((a, b) => b.addedAt.localeCompare(a.addedAt) || b.likes - a.likes);
+
+  const added = songs.filter((s) => !prevById.has(s.id)).length;
+  await mkdir('data', { recursive: true });
+  await writeFile(OUT, JSON.stringify({ updatedAt: new Date().toISOString(), minLikes: MIN_LIKES, songs }, null, 1));
+  console.log(`Xong: ${songs.length} bài (${added} bài mới).`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

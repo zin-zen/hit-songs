@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hit 1M</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hit 1M">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Hit 1M <small>nhạc tiếng Anh &gt; 1 triệu like</small></h1>
+      <div id="updated"></div>
+    </div>
+    <button id="gear" aria-label="Cách phát nhạc">⚙</button>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="new" class="on">Mới tuần này</button>
+    <button data-tab="all">Tất cả</button>
+    <button data-tab="fav">Yêu thích</button>
+  </nav>
+  <input id="q" type="search" placeholder="Tìm bài hát, ca sĩ..." autocomplete="off">
+
+  <main id="list"></main>
+  <p id="empty" hidden></p>
+
+  <div id="mini" hidden>
+    <img id="mini-cover" alt="">
+    <div class="meta"><b id="mini-title"></b><span id="mini-artist"></span></div>
+    <button id="mini-play" aria-label="Phát/Tạm dừng">▶</button>
+  </div>
+
+  <section id="lv" hidden>
+    <div class="lv-top">
+      <button id="lv-close" aria-label="Đóng">⌄</button>
+      <img id="lv-cover" alt="">
+      <div class="meta"><b id="lv-title"></b><span id="lv-artist"></span></div>
+    </div>
+    <div id="yt-wrap" hidden><div id="player"></div></div>
+    <div id="start-box" hidden>
+      <button id="start" class="primary"></button>
+      <p>Nhạc phát trong app bạn chọn. Khi nghe tới câu nào, chạm vào câu đó để lời khớp lại với nhạc.</p>
+    </div>
+    <div id="lyrics"></div>
+    <div id="lv-bottom">
+      <div id="bar"><i id="bar-fill"></i></div>
+      <div class="times"><span id="t-cur">0:00</span><span id="t-all">0:00</span></div>
+      <div id="controls">
+        <button id="shuffle" aria-label="Ngẫu nhiên">🔀</button>
+        <button id="prev" aria-label="Bài trước">⏮</button>
+        <button id="play" aria-label="Phát/Tạm dừng">▶</button>
+        <button id="next" aria-label="Bài tiếp">⏭</button>
+        <button id="reopen" aria-label="Mở lại app nhạc" title="Mở lại app nhạc">↗</button>
+      </div>
+      <div id="offset">
+        Lời lệch nhạc?
+        <button id="off-minus">−0,5s</button>
+        <span id="off-val">0s</span>
+        <button id="off-plus">+0,5s</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="setup" hidden>
+    <div class="card">
+      <h2>Cách phát nhạc</h2>
+      <label class="opt"><input type="radio" name="mode" value="ext">
+        <span><b>Dùng app nhạc trên điện thoại</b> (miễn phí)<br>Bấm bài là mở app bạn chọn; lời chạy theo đồng hồ và căn lại bằng cách chạm vào câu đang hát. Âm thanh theo chất lượng của app đó.</span></label>
+      <div id="ext-apps">Mở bằng:
+        <select id="ext-app">
+          <option value="spotify">Spotify (nghe được khi tắt màn hình, bản miễn phí có quảng cáo)</option>
+          <option value="ytm">YouTube Music (mở đúng bài, nhưng tắt màn hình là dừng nếu không có Premium)</option>
+          <option value="apple">Apple Music (mở trang tìm kiếm)</option>
+        </select>
+      </div>
+      <label class="opt"><input type="radio" name="mode" value="yt">
+        <span><b>Phát ngay trong app</b> (qua YouTube)<br>Lời khớp chính xác từng giây vì app biết nhạc đang ở đâu; có khung video nhỏ, và có thể ngừng khi khoá màn hình.</span></label>
+      <div class="row"><button id="setup-close" class="primary">Xong</button></div>
+    </div>
+  </section>
+
+  <div id="toast" hidden></div>
+
+  <script src="lib.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
