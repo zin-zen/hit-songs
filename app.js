@@ -354,8 +354,8 @@ $('#disc-reset').onclick = () => { LS.set('disc-photo', ''); refreshDisc(); };
 /* ---------- Màn hình lời ---------- */
 let wakeLock = null;
 async function wake() { try { if ('wakeLock' in navigator && !$('#lv').hidden && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
-function openLyrics() { applyView(); $('#lv').hidden = false; wake(); }
-function closeLyrics() { try { toggleSheet(false); } catch {} $('#lv').hidden = true; try { wakeLock && wakeLock.release(); } catch {} }
+function openLyrics() { applyView(); $('#lv').hidden = false; document.body.classList.add('lv-open'); wake(); }
+function closeLyrics() { try { toggleSheet(false); } catch {} $('#lv').hidden = true; document.body.classList.remove('lv-open'); try { wakeLock && wakeLock.release(); } catch {} }
 document.addEventListener('visibilitychange', wake);
 $('#lv-close').onclick = closeLyrics;
 const toggleSheet = (on) => { $('#sheet').hidden = $('#sheet-bg').hidden = !on; };
@@ -633,7 +633,10 @@ function showPage(name) {
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
   window.scrollTo(0, 0);
 }
-$('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showPage(b.dataset.page); });
+$('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.page) showPage(b.dataset.page); });
+$('#ha-play').onclick = () => { if (!state.lists.today.length) return; state.queue = state.lists.today; playIndex(0); };
+$('#ha-shuf').onclick = () => { const l = state.lists.today; if (!l.length) return; state.queue = l; state.shuffle = true; $('#shuffle').classList.add('on'); playIndex(Math.floor(Math.random() * l.length)); };
+$('#ha-save').onclick = () => { const t = state.lists.today[0]; if (t) toggleLib(t.id); };
 
 /* ---------- Tìm kiếm (kiểu Apple: ô lớn, thẻ thể loại, gợi ý khi gõ, tìm gần đây) ---------- */
 const TILES = [
@@ -726,7 +729,7 @@ async function searchOnline(q) {
     if (state.lists.online.length) cachePut(q, state.lists.online);
     st.textContent = state.lists.online.length ? '' : 'Chỉ thấy video ngắn (Shorts) hoặc quá dài, không phù hợp.';
   } catch (err) {
-    st.textContent = /quota/i.test(String(err.message)) ? 'Hôm nay đã hết lượt tìm trên YouTube, thử lại vào ngày mai.' : 'Không tìm được trên YouTube: ' + err.message;
+    st.textContent = /quota/i.test(String(err.message)) ? 'Hôm nay đã hết lượt tìm trên YouTube, sẽ có lại khoảng 15 giờ chiều mai (giờ Việt Nam). Bạn vẫn xem được các bài trong app và dùng ô tìm "Trong app".' : 'Không tìm được trên YouTube: ' + err.message;
   }
 }
 
@@ -763,11 +766,16 @@ function runSearch(q) {
   searchLocal(q);
   if (scope() === 'all') searchOnline(q); else $('#s-status').textContent = '';
 }
+let tilesData = null;
+async function loadTiles() { if (tilesData) return tilesData; try { const r = await fetch('data/tiles.json', { cache: 'no-cache' }); tilesData = r.ok ? ((await r.json()).tiles || {}) : {}; } catch { tilesData = {}; } return tilesData; }
 async function openCat(t) {
   if (t.go) { LS.set('region', t.go); renderToday(); showPage('today'); return; }
   setSearchState('cat'); $('#cat-name').textContent = t.n; $('#cat-head').style.background = `linear-gradient(145deg,${t.c.split(',')[0]},${t.c.split(',')[1]})`;
   state.lists.local = []; fill('local', '#list-local'); $('#h-local').hidden = true;
   window.scrollTo(0, 0);
+  const pre = (await loadTiles())[t.n];
+  if (pre && pre.length) { state.lists.online = pre; fill('online', '#list-online'); $('#h-online').hidden = true; $('#s-status').textContent = ''; return; }
+  $('#s-status').textContent = 'Thẻ này chưa có sẵn bài, đang tìm trên YouTube...';
   await searchOnline(t.q);
 }
 $('#s-tiles').addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (b) openCat(TILES[+b.dataset.i]); });

@@ -412,3 +412,38 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
 #cat-back { background: rgba(0,0,0,.25); color: #fff; width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; position: absolute; left: 14px; top: 12px; }
 #page-search[data-st="cat"] #s-row { display: none; }
 @media (min-width: 700px) { #s-tiles { grid-template-columns: repeat(3, 1fr); } }
+
+/* ===== v30: thanh dưới nổi kiểu Apple (nút tròn + ô nhạc đang phát) và hàng nút Phát ===== */
+body.lv-open #pages, body.lv-open #tabbar { visibility: hidden; }
+#tabbar { display: flex; align-items: center; gap: 10px; justify-content: space-between; left: 14px; right: 14px; bottom: calc(10px + var(--sab)); padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#tabbar > button { order: 1; flex: none; width: 58px; height: 58px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bar); -webkit-backdrop-filter: saturate(200%) blur(30px); backdrop-filter: saturate(200%) blur(30px); border: .5px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.28); color: var(--text); }
+#tabbar > button span { display: none; }
+#tabbar > button svg { width: 26px; height: 26px; }
+#tabbar > button[data-page="lib"] { order: 2; }
+#tabbar > #mini { order: 3; }
+#tabbar > button[data-page="search"] { order: 4; }
+#tabbar > button.on { color: var(--accent); background: var(--bar); box-shadow: 0 8px 26px rgba(0,0,0,.28), inset 0 0 0 1.5px var(--accent); }
+#tabbar > #mini { position: static; flex: 1; min-width: 0; height: 58px; margin: 0; padding: 7px 10px 7px 8px; border-radius: 29px; box-sizing: border-box; background: var(--bar); -webkit-backdrop-filter: saturate(200%) blur(30px); backdrop-filter: saturate(200%) blur(30px); border: .5px solid var(--line); box-shadow: 0 8px 26px rgba(0,0,0,.28); }
+#tabbar > #mini[hidden] { display: none; }
+#tabbar > #mini img { width: 42px; height: 42px; }
+#tabbar > #mini .meta b { font-size: 14.5px; }
+#tabbar > #mini .meta span { font-size: 12.5px; }
+#tabbar > #mini #mini-play { width: 40px; height: 40px; background: none; border: 0; border-radius: 50%; }
+#pages { padding-bottom: calc(110px + var(--sab)); }
+#hero-act { display: flex; gap: 12px; align-items: center; padding: 14px 16px 0; }
+#hero-act button { height: 52px; border-radius: 26px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; font-weight: 700; }
+#hero-act #ha-shuf, #hero-act #ha-save { width: 52px; flex: none; background: var(--fill); color: var(--text); }
+#hero-act #ha-play { flex: 1; background: var(--text); color: var(--bg); }
+#hero-act svg { width: 22px; height: 22px; }
+#hero-act #ha-play svg { fill: currentColor; }
+@media (orientation: landscape) and (max-height: 520px) { #tabbar > button, #tabbar > #mini { height: 46px; } #tabbar > button { width: 46px; } }
+
+/* ===== v30: đĩa kính mỏng, ảnh to, nhẹ nhàng hơn ===== */
+@media (orientation: portrait) {
+  #lv:not(.tv) #disc-pane { padding-top: 30px; }
+  #lv.v-disc #disc, #lv.v-karaoke #disc { padding: 4.5%; background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.07) 0 1px, rgba(255,255,255,0) 1px 3px), linear-gradient(145deg, rgba(255,255,255,.34), rgba(255,255,255,.10) 38%, rgba(20,20,26,.55) 100%); box-shadow: 0 0 0 1px rgba(255,255,255,.30), inset 0 0 0 1px rgba(255,255,255,.14), inset 0 2px 6px rgba(255,255,255,.25); }
+  #disc img { box-shadow: 0 0 0 2px rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.35) inset; }
+  #disc i { width: 5.5%; height: 5.5%; background: radial-gradient(circle at 35% 30%, #fff 0, #cfd2da 35%, #7d818c 100%); box-shadow: 0 0 0 3px rgba(255,255,255,.28), 0 2px 8px rgba(0,0,0,.5); }
+  #disc i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32%; height: 32%; margin: -16% 0 0 -16%; border-radius: 50%; background: #15161b; }
+  #disc::after { background: conic-gradient(from 25deg, rgba(255,255,255,0) 0, rgba(255,255,255,.28) 6%, rgba(255,255,255,0) 18%, rgba(255,255,255,0) 50%, rgba(255,255,255,.2) 56%, rgba(255,255,255,0) 68%); }
+}
