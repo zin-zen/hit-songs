@@ -290,3 +290,26 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
 #lv.tv.v-karaoke #kara { top: auto; transform: none; align-self: center; width: auto; }
 #lv.tv.v-karaoke #k-cur { margin-bottom: .4em; }
 #lv.tv #disc-pane { overflow: visible; }
+
+/* TV mode trên điện thoại xoay ngang (màn hình thấp) */
+@media (orientation: landscape) and (max-height: 520px) {
+  #lv.tv { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); grid-template-columns: 34% 1fr 26%; }
+  #lv.tv .lv-top { padding: 6px 16px 0; gap: 8px; }
+  #lv.tv #lv-close, #lv.tv #more-btn { width: 34px; height: 34px; }
+  #lv.tv .lv-top .meta b { font-size: 15px; } #lv.tv .lv-top .meta span { font-size: 12px; }
+  #lv.tv #views { padding: 4px 0 2px; } #lv.tv #views button { font-size: 12px; padding: 4px 14px; }
+  #lv.tv #disc-pane { padding: 0 0 0 2vw; overflow: visible; }
+  #lv.tv #disc { --d: calc(100vh - 170px); width: var(--d); height: var(--d); max-width: 30vw; max-height: 30vw; }
+  #lv.tv #lyrics { padding: 9vh 1.5vw; }
+  #lv.tv #lyrics p { font-size: 20px; margin-bottom: 10px; }
+  #lv.tv.v-karaoke #kara { overflow: hidden; min-height: 0; padding: 0 1.5vw; align-self: stretch; }
+  #lv.tv.v-karaoke #k-cur { font-size: 26px; margin: 4px 0; }
+  #lv.tv.v-karaoke #k-prev, #lv.tv.v-karaoke #k-next, #lv.tv.v-karaoke #k-next2 { font-size: 15px; margin: 2px 0; min-height: 0; }
+  #lv.tv #tv-queue { padding: 0 1.5vw 0 0; } #lv.tv #tv-queue h3 { font-size: 12px; margin-bottom: 6px; }
+  #lv.tv .tq { padding: 6px 10px; margin-bottom: 6px; border-radius: 12px; gap: 8px; } #lv.tv .tq b { font-size: 13px; } #lv.tv .tq em, #lv.tv #tv-queue p { font-size: 11px; } #lv.tv .tq > span { font-size: 14px; }
+  #lv.tv #lv-bottom { width: min(80vw, 700px); margin-bottom: 4px; padding: 4px 16px 6px; border-radius: 20px; }
+  #lv.tv .times { font-size: 10px; margin-top: -2px; }
+  #lv.tv #controls { gap: 0; } #lv.tv #lv #play, #lv.tv #play { width: 44px; height: 44px; } #lv.tv #play svg { width: 20px; height: 20px; }
+  #lv.tv #controls button:not(#play) { height: 36px; }
+  #lv.tv #bar { height: 28px; }
+}

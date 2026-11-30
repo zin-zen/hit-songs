@@ -514,7 +514,8 @@ function renderParty() {
 const tvPref = () => LS.get('tv', 'auto');
 function applyTv() {
   const p = tvPref();
-  const on = p === 'on' || (p === 'auto' && window.matchMedia('(min-width: 900px) and (orientation: landscape)').matches);
+  const land = window.matchMedia('(orientation: landscape)').matches;
+  const on = land && (p === 'on' || (p === 'auto' && window.matchMedia('(min-width: 900px)').matches));
   $('#lv').classList.toggle('tv', on);
   $('#tv-btn').textContent = 'Chế độ TV: ' + (p === 'on' ? 'bật' : p === 'off' ? 'tắt' : 'tự động');
 }
