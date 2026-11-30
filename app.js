@@ -95,7 +95,7 @@ function ensureYT(videoId, start = 0) {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
       events: {
         onReady: () => { if (ytPending) { yt.loadVideoById({ videoId: ytPending, startSeconds: ytStart }); ytPending = null; } },
-        onStateChange: (e) => { if (e.data === 0) playIndex(nextIndex(1)); updateChrome(); },
+        onStateChange: (e) => { if (e.data === 0) { if (!nextFromParty()) playIndex(nextIndex(1)); } updateChrome(); },
       },
     });
   };
@@ -385,7 +385,7 @@ $('#bar').addEventListener('pointercancel', endScrub);
 
 $('#play').onclick = togglePlay;
 $('#mini-play').onclick = (e) => { e.stopPropagation(); togglePlay(); };
-$('#next').onclick = () => (state.queue.length ? playIndex(nextIndex(1)) : toast('Hãy chọn bài từ danh sách'));
+$('#next').onclick = () => { if (nextFromParty()) return; state.queue.length ? playIndex(nextIndex(1)) : toast('Hãy chọn bài từ danh sách'); };
 $('#prev').onclick = () => {
   if (!state.queue.length) return;
   if (pos() > 4000) { setPos(0); curLine = -2; } else playIndex(state.idx - 1);
@@ -415,6 +415,7 @@ function rowHtml(s, list) {
   return `<div class="row${on ? ' playing' : ''}" data-id="${esc(s.id)}" data-l="${list}">
     <img class="art" loading="lazy" src="${esc(s.thumb)}" alt="">
     <div class="meta"><b>${esc(d.name || s.title)}</b><span>${esc(d.fromTitle ? d.artist : s.artist)}${s.likes ? ' · ' + fmtLikes(s.likes) : ''}</span></div>
+    <button class="qadd" aria-label="Xếp vào hàng chờ karaoke">♫</button>
     <button class="add${inLib(s.id) ? ' in' : ''}" aria-label="Thêm vào thư viện">${inLib(s.id) ? '✓' : '＋'}</button>
   </div>`;
 }
@@ -474,7 +475,7 @@ function renderLib() {
 }
 $('#hist-clear').onclick = () => { LS.set('hist', []); renderLib(); toast('Đã xóa lịch sử nghe', 1500); };
 function render() {
-  renderToday(); renderLib();
+  renderToday(); renderLib(); renderParty();
   fill('local', '#list-local'); fill('online', '#list-online');
 }
 
@@ -492,7 +493,63 @@ function toggleLib(id) {
   LS.set('lib', state.lib);
   render();
 }
+/* ---------- Hàng chờ karaoke ---------- */
+const party = () => LS.get('party', []) || [];
+function renderParty() {
+  const p = party();
+  $('#list-party').innerHTML = p.map((s, i) => {
+    const d = splitTitle(s);
+    return `<div class="prow" data-i="${i}"><span class="pn">${i + 1}</span><img class="art" src="${esc(s.thumb)}" alt="">
+      <div class="meta"><b>${esc(d.name || s.title)}</b><span>${s.who ? '🎤 ' + esc(s.who) : esc(d.fromTitle ? d.artist : s.artist)}</span></div>
+      <button class="pgo" data-act="go" aria-label="Hát ngay">▶</button><button class="pdel" data-act="del" aria-label="Bỏ">✕</button></div>`;
+  }).join('');
+  $('#list-party').hidden = !p.length; $('#party-empty').hidden = p.length > 0;
+  $('#party-clear').hidden = !p.length;
+  $('#tv-list').innerHTML = p.length ? p.slice(0, 6).map((s, i) => {
+    const d = splitTitle(s);
+    return `<div class="tq"><span>${i + 1}</span><div><b>${esc(d.name || s.title)}</b><em>${s.who ? '🎤 ' + esc(s.who) : ''}</em></div></div>`;
+  }).join('') : '<p>Chưa có ai xếp hàng.<br>Dùng điện thoại bấm ♫ để xếp bài.</p>';
+}
+/* chế độ TV: tự bật khi màn hình ngang rộng, hoặc bật tay trong nút ⋯ */
+const tvPref = () => LS.get('tv', 'auto');
+function applyTv() {
+  const p = tvPref();
+  const on = p === 'on' || (p === 'auto' && window.matchMedia('(min-width: 900px) and (orientation: landscape)').matches);
+  $('#lv').classList.toggle('tv', on);
+  $('#tv-btn').textContent = 'Chế độ TV: ' + (p === 'on' ? 'bật' : p === 'off' ? 'tắt' : 'tự động');
+}
+$('#tv-btn').onclick = () => { const n = { auto: 'on', on: 'off', off: 'auto' }[tvPref()]; LS.set('tv', n); applyTv(); };
+window.addEventListener('resize', applyTv); applyTv();
+function addParty(id) {
+  const all = [].concat(state.song ? [state.song] : [], state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.hist, state.songs);
+  const s = all.find((x) => x.id === id); if (!s) return;
+  const ans = window.prompt('Ai sẽ hát bài này? (để trống nếu không cần)', LS.get('who', '') || '');
+  if (ans === null) return;
+  const who = ans.trim().slice(0, 16); LS.set('who', who);
+  const p = party(); p.push(Object.assign(slim(s), { who })); LS.set('party', p); renderParty();
+  toast(`Đã xếp vào hàng chờ · thứ ${p.length}${who ? ' · ' + who : ''}`, 1800);
+}
+function nextFromParty() {
+  const p = party(); if (!p.length) return false;
+  const s = p.shift(); LS.set('party', p);
+  state.queue = state.queue.slice(); state.queue.splice(state.idx + 1, 0, s);
+  playIndex(state.idx + 1); renderParty();
+  toast('Đến lượt ' + (s.who || 'bài kế tiếp') + '!', 2200);
+  return true;
+}
+$('#party-clear').onclick = () => { LS.set('party', []); renderParty(); toast('Đã xóa hàng chờ', 1500); };
+$('#q-add').onclick = () => { if (state.song) addParty(state.song.id); };
 document.addEventListener('click', (e) => {
+  const q = e.target.closest('.qadd');
+  if (q) { addParty(q.closest('.row').dataset.id); return; }
+  const pr = e.target.closest('.prow');
+  if (pr) {
+    const i = +pr.dataset.i, act = e.target.closest('[data-act]');
+    const p = party();
+    if (act && act.dataset.act === 'del') { p.splice(i, 1); LS.set('party', p); renderParty(); }
+    else if (p[i]) { const [s] = p.splice(i, 1); LS.set('party', p); p.unshift(s); LS.set('party', p); nextFromParty(); }
+    return;
+  }
   const add = e.target.closest('.add');
   if (add) { toggleLib(add.closest('.row').dataset.id); return; }
   const r = e.target.closest('.row, .hero');

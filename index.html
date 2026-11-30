@@ -47,6 +47,9 @@
 
     <section id="page-lib" class="page" hidden>
       <header class="lt"><div><h1>Thư viện</h1></div></header>
+      <h2 class="sec" id="h-party">Hàng chờ karaoke <button id="party-clear" class="link">Xóa hết</button></h2>
+      <div id="list-party" class="group"></div>
+      <p id="party-empty" class="foot">Bấm ♫ ở bài hát để xếp vào hàng. Hát xong, app tự chuyển sang bài kế tiếp trong hàng.</p>
       <h2 class="sec" id="h-hist" hidden>Nghe gần đây <button id="hist-clear" class="link">Xóa</button></h2>
       <div id="list-hist" class="group"></div>
       <h2 class="sec" id="h-lib" hidden>Đã lưu</h2>
@@ -97,6 +100,7 @@
       <p id="k-next2"></p>
     </div>
     <div id="lyrics"></div>
+    <aside id="tv-queue"><h3>Hàng chờ</h3><div id="tv-list"></div></aside>
     <div id="sheet-bg" hidden></div>
     <div id="sheet" hidden>
       <div class="sh-row sh-disc"><span>Ảnh đĩa</span><div class="disc-btns">
@@ -104,6 +108,8 @@
         <button id="disc-reset">Dùng ảnh bài hát</button>
       </div></div>
       <div class="sh-row sh-kara"><span>Karaoke</span><div class="k-btns"><button id="k-sync">Căn lời: bấm khi bắt đầu hát câu đầu</button><button id="k-beat">Bản beat khác</button></div></div>
+      <div class="sh-row"><span>Màn hình lớn</span><div class="k-btns"><button id="tv-btn">Chế độ TV: tự động</button></div></div>
+      <div class="sh-row"><span>Hàng chờ</span><div class="k-btns"><button id="q-add">Xếp bài này vào hàng chờ karaoke</button></div></div>
       <div class="sh-row"><span>Lời lệch?</span><div id="offset">
         
         <button id="off-minus2">−2s</button>

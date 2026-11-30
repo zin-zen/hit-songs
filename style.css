@@ -251,3 +251,42 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
 /* Vùng chạm lớn để tua dễ */
 #bar { height: 44px !important; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
 #bar-fill::after { width: 14px; height: 14px; margin-top: -7px; right: -7px; }
+
+/* hàng chờ karaoke */
+.qadd { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--fill); color: var(--accent); font-size: 15px; flex: none; margin-right: 6px; }
+.who { padding: 0 16px 10px; } .who input { width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 12px; border: 0; background: var(--fill); color: inherit; font-size: 15px; }
+.prow { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: .5px solid rgba(128,128,128,.2); }
+.prow .pn { width: 20px; text-align: center; font-weight: 700; color: var(--accent); }
+.prow .art { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; }
+.prow .meta { flex: 1; min-width: 0; } .prow .meta b, .prow .meta span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prow .meta span { font-size: 13px; opacity: .65; }
+.prow button { width: 34px; height: 34px; border-radius: 50%; padding: 0; background: var(--fill); color: var(--accent); flex: none; }
+.prow .pdel { color: inherit; opacity: .6; }
+
+/* ===== Chế độ TV (ngang, màn hình lớn) ===== */
+#tv-queue { display: none; }
+#lv.tv { display: grid; grid-template-columns: 36% 1fr 24%; grid-template-rows: auto auto 1fr auto; padding: 0; }
+#lv.tv .lv-top, #lv.tv #views, #lv.tv #lv-bottom { grid-column: 1 / -1; }
+#lv.tv .lv-top { grid-row: 1; padding: 18px 28px 0; } #lv.tv .lv-top .meta b { font-size: clamp(20px, 2.2vw, 34px); } #lv.tv .lv-top .meta span { font-size: clamp(14px, 1.4vw, 22px); }
+#lv.tv #views { grid-row: 2; padding: 10px 0; } #lv.tv #views button { font-size: clamp(14px, 1.3vw, 20px); padding: 8px 22px; }
+#lv.tv #disc-pane { display: flex !important; grid-column: 1; grid-row: 3; flex: none; padding: 0 0 0 4vw; position: static; justify-content: center; align-items: center; min-height: 0; }
+#lv.tv #disc { width: min(30vw, 58vh); height: auto; aspect-ratio: 1; max-height: none; opacity: 1; padding: 6%; }
+#lv.tv #disc-line { display: none; }
+#lv.tv #lyrics { display: block; grid-column: 2; grid-row: 3; min-height: 0; padding: 20vh 2vw; }
+#lv.tv #lyrics p { font-size: clamp(28px, 3.2vw, 60px); margin-bottom: .6em; }
+#lv.tv.v-karaoke #lyrics { display: none; }
+#lv.tv.v-karaoke #kara { display: flex; position: static; grid-column: 2; grid-row: 3; align-items: flex-start; text-align: left; justify-content: center; padding: 0 2vw; pointer-events: auto; }
+#lv.tv.v-karaoke #k-prev, #lv.tv.v-karaoke #k-next2 { display: block; }
+#lv.tv.v-karaoke #k-cur { font-size: clamp(36px, 4.4vw, 84px); line-height: 1.2; margin: .3em 0; text-align: left; }
+#lv.tv.v-karaoke #k-prev, #lv.tv.v-karaoke #k-next, #lv.tv.v-karaoke #k-next2 { font-size: clamp(22px, 2.4vw, 44px); color: rgba(255,255,255,.5); text-align: left; text-shadow: none; }
+#lv.tv #tv-queue { display: block; grid-column: 3; grid-row: 3; padding: 2vh 2vw 2vh 0; overflow: hidden; }
+#lv.tv #tv-queue h3 { margin: 0 0 12px; font-size: clamp(16px, 1.6vw, 26px); opacity: .7; text-transform: uppercase; letter-spacing: .08em; }
+#lv.tv .tq { display: flex; gap: 14px; align-items: center; padding: 12px 16px; margin-bottom: 10px; border-radius: 18px; background: rgba(255,255,255,.10); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+#lv.tv .tq > span { font-weight: 800; font-size: clamp(18px, 1.8vw, 30px); color: var(--acc); }
+#lv.tv .tq b { display: block; font-size: clamp(16px, 1.6vw, 26px); } #lv.tv .tq em { font-style: normal; opacity: .75; font-size: clamp(14px, 1.3vw, 22px); }
+#lv.tv #tv-queue p { opacity: .6; font-size: clamp(14px, 1.3vw, 22px); line-height: 1.5; }
+#lv.tv #lv-bottom { grid-row: 4; margin: 0 auto calc(16px + var(--sab)); width: min(70vw, 1100px); box-sizing: border-box; }
+#lv.tv.v-disc #lv-bottom, #lv.tv.v-karaoke #lv-bottom { margin-top: 0; }
+#lv.tv.v-karaoke #kara { top: auto; transform: none; align-self: center; width: auto; }
+#lv.tv.v-karaoke #k-cur { margin-bottom: .4em; }
+#lv.tv #disc-pane { overflow: visible; }
