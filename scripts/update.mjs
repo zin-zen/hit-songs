@@ -14,6 +14,8 @@ const MAX_SEC = 600;
 const CHART_REGIONS = ['US', 'GB', 'AU', 'CA', 'IE', 'NZ'];
 const SEARCH_REGIONS = ['US', 'GB'];
 const SEARCH_QUERIES = ['official music video', 'official audio'];
+const FIRST_YEAR = 2010; // quét các bài hit từ năm này đến nay
+const GENRES = ['pop', 'rock', 'hip hop', 'r&b', 'country', 'dance', 'indie', 'acoustic'];
 const OUT = 'data/songs.json';
 const BLOCK = 'data/blocklist.json'; // mảng id video muốn loại bỏ (tuỳ chọn)
 const API = 'https://www.googleapis.com/youtube/v3';
@@ -110,28 +112,32 @@ async function collectCandidateIds() {
       }
     }
   }
-  // 2) Tìm bài mới phát hành gần đây có lượt xem cao
-  const after = new Date(Date.now() - 45 * 864e5).toISOString();
-  for (const regionCode of SEARCH_REGIONS) {
+  // 2) Tìm các bài nhiều lượt xem nhất theo từng năm phát hành (các bài này thường đã vượt 1 triệu like)
+  let quotaOut = false;
+  const searchIds = async (params) => {
+    if (quotaOut) return [];
+    try {
+      const data = await api('search', {
+        part: 'id', type: 'video', videoCategoryId: '10', relevanceLanguage: 'en',
+        order: 'viewCount', maxResults: 50, ...params,
+      });
+      return data.items.map((x) => x.id && x.id.videoId).filter(Boolean);
+    } catch (e) {
+      console.warn('Search lỗi:', e.message);
+      if (/quota/i.test(e.message)) quotaOut = true;
+      return [];
+    }
+  };
+  const thisYear = new Date().getUTCFullYear();
+  for (let y = FIRST_YEAR; y <= thisYear; y++) {
+    const range = { publishedAfter: `${y}-01-01T00:00:00Z`, publishedBefore: `${y + 1}-01-01T00:00:00Z` };
+    const regions = y >= thisYear - 1 ? SEARCH_REGIONS : ['US'];
     for (const q of SEARCH_QUERIES) {
-      try {
-        const data = await api('search', {
-          part: 'id',
-          type: 'video',
-          q,
-          order: 'viewCount',
-          videoCategoryId: '10',
-          relevanceLanguage: 'en',
-          regionCode,
-          publishedAfter: after,
-          maxResults: 50,
-        });
-        data.items.forEach((x) => x.id?.videoId && ids.add(x.id.videoId));
-      } catch (e) {
-        console.warn(`Search ${regionCode}/${q} lỗi:`, e.message);
-      }
+      for (const regionCode of regions) (await searchIds({ q, regionCode, ...range })).forEach((id) => ids.add(id));
     }
   }
+  // 3) Theo thể loại (mọi thời đại)
+  for (const g of GENRES) (await searchIds({ q: `${g} official music video`, regionCode: 'US' })).forEach((id) => ids.add(id));
   return ids;
 }
 
