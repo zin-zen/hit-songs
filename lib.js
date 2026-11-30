@@ -19,15 +19,22 @@
       .replace(/\s+[|｜]\s+/g, ' - ')
       .replace(/\s+/g, ' ')
       .trim();
-    const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-    if (m) {
-      let a = m[1].trim(), n = m[2].trim();
-      // Tiêu đề kiểu "Bài hát - Ca sĩ": nếu tên kênh trùng vế phải thì đảo lại
+    let segs = t.split(/\s+[-–—]\s+/).map((x) => x.trim()).filter(Boolean);
+    if (segs.length > 1) {
+      segs = segs.filter((x, i) => i === 0 || !/^(album|track|ost|from|teaser|full|ep\b)/i.test(x));
       const ch = normalize(firstArtist(song.artist));
-      const na = normalize(a), nn = normalize(n);
-      const hit = (x) => ch && x && (x.includes(ch) || ch.includes(x));
-      if (hit(nn) && !hit(na)) [a, n] = [n, a];
-      return { artist: a, name: n, fromTitle: true };
+      const hit = (x) => { const n = normalize(x); return ch && n && (n.includes(ch) || ch.includes(n)); };
+      if (segs.length === 1) return { artist: song.artist || '', name: segs[0], fromTitle: false };
+      if (segs.length === 2) {
+        let [a, n] = segs;
+        if (hit(n) && !hit(a)) [a, n] = [n, a];
+        return { artist: a, name: n, fromTitle: true };
+      }
+      // ≥3 đoạn: "Ca sĩ - Nhóm - Tên bài": tên bài = đoạn cuối không phải ca sĩ
+      const rest = segs.filter((x) => !hit(x));
+      const name = (rest.length ? rest[rest.length - 1] : segs[segs.length - 1]);
+      const artist = segs.find(hit) || segs[0];
+      return { artist, name, fromTitle: true };
     }
     return { artist: song.artist || '', name: t, fromTitle: false };
   }
