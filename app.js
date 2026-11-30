@@ -29,7 +29,15 @@ function isPlaying() {
   return clock.running;
 }
 function pos() {
-  if (mode() === 'yt') { try { return ((yt && yt.getCurrentTime()) || 0) * 1000; } catch { return 0; } }
+  if (mode() === 'yt') {
+    try {
+      if (!yt) return 0;
+      // đang chiếu quảng cáo: độ dài video khác hẳn độ dài bài -> chưa chạy lời
+      const d = yt.getDuration();
+      if (d > 0 && state.song && Math.abs(d - state.song.duration) > 8) return 0;
+      return (yt.getCurrentTime() || 0) * 1000;
+    } catch { return 0; }
+  }
   return clock.running ? clock.base + (Date.now() - clock.startedAt) : clock.base;
 }
 function setPos(ms) {
