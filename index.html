@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Hit 1M</title>
-  <meta name="theme-color" content="#0f1115">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Hit 1M">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -15,35 +17,52 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="glow" aria-hidden="true"></div>
-  <header>
-    <div>
-      <h1>Hit<span>1M</span></h1>
-      <div id="updated"></div>
-    </div>
-    <button id="gear" aria-label="Cách phát nhạc">⚙</button>
-  </header>
+  <main id="pages">
+    <section id="page-today" class="page">
+      <header class="lt">
+        <div><small id="date"></small><h1>Hôm nay</h1></div>
+        <button id="gear" class="round" aria-label="Cách phát nhạc">⚙︎</button>
+      </header>
+      <div class="seg" id="seg" role="tablist">
+        <button data-r="intl" class="on">Quốc tế</button>
+        <button data-r="vn">Nhạc Việt</button>
+      </div>
+      <div id="hero"></div>
+      <h2 class="sec" id="today-h">Hot tuần này</h2>
+      <div id="list-today" class="group"></div>
+      <p id="updated" class="foot"></p>
+    </section>
 
-  <section id="hero" hidden>
-    <h2>Mới phát hành</h2>
-    <div id="hero-row"></div>
-  </section>
+    <section id="page-search" class="page" hidden>
+      <header class="lt"><div><h1>Tìm kiếm</h1></div></header>
+      <form id="sform" class="searchbar" role="search">
+        <input id="q" type="search" placeholder="Ca sĩ, bài hát" autocomplete="off" enterkeyhint="search">
+      </form>
+      <p id="s-status" class="foot"></p>
+      <h2 class="sec" id="h-online" hidden>Kết quả trên YouTube</h2>
+      <div id="list-online" class="group"></div>
+      <h2 class="sec" id="h-local" hidden>Trong danh sách của app</h2>
+      <div id="list-local" class="group"></div>
+    </section>
 
-  <nav id="tabs">
-    <button data-tab="new" class="on">🔥 Mới ra</button>
-    <button data-tab="all">Hot nhất</button>
-    <button data-tab="fav">♥ Yêu thích</button>
-  </nav>
-  <input id="q" type="search" placeholder="Tìm bài hát, ca sĩ..." autocomplete="off">
-
-  <main id="list"></main>
-  <p id="empty" hidden></p>
+    <section id="page-lib" class="page" hidden>
+      <header class="lt"><div><h1>Thư viện</h1></div></header>
+      <div id="list-lib" class="group"></div>
+      <p id="lib-empty" class="foot" hidden>Chưa có bài nào. Bấm dấu ＋ ở bất kỳ bài hát nào để thêm vào đây.</p>
+    </section>
+  </main>
 
   <div id="mini" hidden>
     <img id="mini-cover" alt="">
     <div class="meta"><b id="mini-title"></b><span id="mini-artist"></span></div>
     <button id="mini-play" aria-label="Phát/Tạm dừng">▶</button>
   </div>
+
+  <nav id="tabbar">
+    <button data-page="today" class="on"><svg viewBox="0 0 24 24"><path d="M12 3 3 10.5V21h6v-6h6v6h6V10.5z"/></svg><span>Hôm nay</span></button>
+    <button data-page="search"><svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg><span>Tìm kiếm</span></button>
+    <button data-page="lib"><svg viewBox="0 0 24 24"><path d="M9 3v11.3A3.5 3.5 0 1 0 11 17.5V8h8V3z"/></svg><span>Thư viện</span></button>
+  </nav>
 
   <section id="lv" hidden>
     <div id="lv-bg" aria-hidden="true"></div>
@@ -82,14 +101,14 @@
     <div class="card">
       <h2>Cách phát nhạc</h2>
       <label class="opt"><input type="radio" name="mode" value="yt">
-        <span><b>Phát ngay trong app</b> (khuyên dùng)<br>Chỉ dùng một app, lời khớp chính xác từng giây vì app biết nhạc đang ở đâu. Cần để màn hình sáng khi nghe (app tự giữ sáng); khoá màn hình thì nhạc dừng.</span></label>
+        <span><b>Phát ngay trong app</b> (khuyên dùng)<br>Chỉ dùng một app, lời khớp chính xác từng giây. App tự giữ màn hình sáng khi nghe; khoá màn hình thì nhạc dừng.</span></label>
       <label class="opt"><input type="radio" name="mode" value="ext">
-        <span><b>Mở bằng app nhạc khác</b> (Spotify...)<br>Nghe được khi tắt màn hình, nhưng phải qua lại hai app và lời trong app này chỉ khớp tương đối. Nên bật lời ngay trong Spotify.</span></label>
+        <span><b>Mở bằng app nhạc khác</b> (Spotify...)<br>Nghe được khi tắt màn hình, nhưng phải qua lại hai app và lời chỉ khớp tương đối.</span></label>
       <div id="ext-apps">Mở bằng:
         <select id="ext-app">
-          <option value="spotify">Spotify (nghe được khi tắt màn hình, bản miễn phí có quảng cáo)</option>
-          <option value="ytm">YouTube Music (mở đúng bài, nhưng tắt màn hình là dừng nếu không có Premium)</option>
-          <option value="apple">Apple Music (mở trang tìm kiếm)</option>
+          <option value="spotify">Spotify</option>
+          <option value="ytm">YouTube Music</option>
+          <option value="apple">Apple Music</option>
         </select>
       </div>
       <div class="row"><button id="setup-close" class="primary">Xong</button></div>
@@ -99,6 +118,7 @@
   <div id="toast" hidden></div>
 
   <script src="lib.js"></script>
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

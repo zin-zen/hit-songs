@@ -1,5 +1,5 @@
-const CACHE = 'hit1m-v5';
-const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const CACHE = 'hit1m-v6';
+const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Dữ liệu bài hát: ưu tiên mạng để luôn mới, mất mạng thì dùng bản đã lưu
-  const networkFirst = url.pathname.endsWith('songs.json');
+  const networkFirst = url.pathname.endsWith('songs.json') || url.pathname.endsWith('config.js');
   if (networkFirst) {
     e.respondWith(
       fetch(e.request)

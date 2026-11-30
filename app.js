@@ -8,15 +8,14 @@ const LS = {
 };
 
 const state = {
-  songs: [], updatedAt: null, tab: 'new', q: '',
-  favs: new Set(LS.get('favs', [])),
+  songs: [], updatedAt: null,
+  lib: LS.get('lib', []),                 // thư viện cá nhân (lưu cả bài tìm từ YouTube)
+  lists: { today: [], online: [], local: [], lib: [] },
   queue: [], idx: -1, song: null, shuffle: false,
 };
 const mode = () => LS.get('mode', 'yt');       // 'yt' = phát trong app (lời chuẩn), 'ext' = app nhạc ngoài
 const extApp = () => LS.get('app', 'spotify');
 const offsetMs = () => (state.song ? LS.get('off:' + state.song.id, 0) : 0); // chỉnh lệch lời riêng cho từng bài
-const FRESH_MS = 120 * 864e5;
-const isFreshSong = (s) => Date.now() - Date.parse(s.published) <= FRESH_MS;
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms); }
@@ -269,81 +268,155 @@ $('#mode-btn').onclick = () => {
 };
 
 /* ---------- Danh sách ---------- */
-function visible() {
-  let a = state.songs.slice();
-  if (state.tab === 'new') { a = a.filter(isFreshSong).sort((x, y) => Date.parse(y.published) - Date.parse(x.published)); }
-  else if (state.tab === 'fav') a = a.filter((s) => state.favs.has(s.id));
-  else a.sort((x, y) => y.likes - x.likes);
-  const q = normalize(state.q);
-  if (q) a = a.filter((s) => normalize(s.title + ' ' + s.artist).includes(q));
+const inLib = (id) => state.lib.some((s) => s.id === id);
+const slim = (s) => ({ id: s.id, title: s.title, artist: s.artist, thumb: s.thumb, likes: s.likes, duration: s.duration, published: s.published });
+
+function rowHtml(s, list) {
+  const d = splitTitle(s);
+  const on = state.song && state.song.id === s.id;
+  return `<div class="row${on ? ' playing' : ''}" data-id="${esc(s.id)}" data-l="${list}">
+    <img class="art" loading="lazy" src="${esc(s.thumb)}" alt="">
+    <div class="meta"><b>${esc(d.name || s.title)}</b><span>${esc(d.fromTitle ? d.artist : s.artist)}${s.likes ? ' · ' + fmtLikes(s.likes) : ''}</span></div>
+    <button class="add${inLib(s.id) ? ' in' : ''}" aria-label="Thêm vào thư viện">${inLib(s.id) ? '✓' : '＋'}</button>
+  </div>`;
+}
+function fill(list, el) { $(el).innerHTML = state.lists[list].map((s) => rowHtml(s, list)).join(''); }
+
+const region = () => LS.get('region', 'intl');
+function computeToday() {
+  const byLikes = (a, b) => b.likes - a.likes;
+  const year = new Date().getFullYear();
+  const take = (arr, n) => arr.slice(0, n);
+  if (region() === 'vn') {
+    const vn = state.songs.filter((s) => s.vn);
+    const thisYear = vn.filter((s) => new Date(s.published).getFullYear() === year).sort(byLikes);
+    let a = take(thisYear, 40);
+    if (a.length < 40) { const ids = new Set(a.map((s) => s.id)); a = a.concat(take(vn.filter((s) => !ids.has(s.id)).sort(byLikes), 40 - a.length)); }
+    return a;
+  }
+  const intl = state.songs.filter((s) => !s.vn);
+  let a = take(intl.filter((s) => s.hot).sort(byLikes), 40);
+  if (a.length < 12) {
+    const ids = new Set(a.map((s) => s.id));
+    a = a.concat(take(intl.filter((s) => !ids.has(s.id) && Date.now() - Date.parse(s.published) <= 120 * 864e5).sort(byLikes), 40 - a.length));
+  }
+  if (a.length < 12) { const ids = new Set(a.map((s) => s.id)); a = a.concat(take(intl.filter((s) => !ids.has(s.id)).sort(byLikes), 30 - a.length)); }
   return a;
 }
 
-function ago(iso) {
-  const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
-  return d < 1 ? 'hôm nay' : d < 31 ? d + ' ngày trước' : Math.floor(d / 30) + ' tháng trước';
+function renderToday() {
+  state.lists.today = computeToday();
+  document.querySelectorAll('#seg button').forEach((b) => b.classList.toggle('on', b.dataset.r === region()));
+  $('#today-h').textContent = region() === 'vn' ? 'Hot nhất năm ' + new Date().getFullYear() : 'Hot tuần này';
+  const [top, ...rest] = state.lists.today;
+  $('#hero').innerHTML = top ? (() => {
+    const d = splitTitle(top);
+    return `<div class="hero" data-id="${esc(top.id)}" data-l="today"><img src="${esc(top.thumb)}" alt=""><div class="shade"></div>
+      <div class="txt"><small>NỔI BẬT</small><b>${esc(d.name || top.title)}</b><span>${esc(d.fromTitle ? d.artist : top.artist)} · ${fmtLikes(top.likes)}</span></div></div>`;
+  })() : '';
+  $('#list-today').innerHTML = rest.map((s) => rowHtml(s, 'today')).join('');
+  if (!top) $('#hero').innerHTML = `<p class="foot">${region() === 'vn' ? 'Chưa có nhạc Việt. Vào GitHub → Actions → Run workflow để cập nhật.' : 'Chưa có dữ liệu.'}</p>`;
+  $('#date').textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
+  $('#updated').textContent = state.updatedAt
+    ? `Danh sách cập nhật ${new Date(state.updatedAt).toLocaleDateString('vi-VN')} · ${state.songs.length} bài trong kho`
+    : 'Chưa có dữ liệu. Vào GitHub → Actions → Run workflow để tạo danh sách lần đầu.';
 }
-
+function renderLib() {
+  state.lists.lib = state.lib.slice().reverse();
+  fill('lib', '#list-lib');
+  $('#lib-empty').hidden = state.lib.length > 0;
+}
 function render() {
-  const list = visible();
-  const rank = state.tab === 'all' && !state.q;
-  $('#list').innerHTML = list.map((s, i) => {
-    const d = splitTitle(s);
-    const fresh = isFreshSong(s);
-    const sub = state.tab === 'new' ? `${ago(s.published)} · ${fmtLikes(s.likes)}` : fmtLikes(s.likes);
-    return `<div class="row-song${state.song && state.song.id === s.id ? ' playing' : ''}" data-id="${esc(s.id)}">
-      ${rank ? `<i class="rk">${i + 1}</i>` : ''}
-      <img loading="lazy" src="${esc(s.thumb)}" alt="">
-      <div class="meta"><b class="t">${esc(d.name || s.title)}${fresh && state.tab !== 'new' ? ' <em class="new">MỚI</em>' : ''}</b><span class="a">${esc(d.fromTitle ? d.artist : s.artist)}</span><span class="l">${sub}</span></div>
-      <button class="fav" aria-label="Yêu thích">${state.favs.has(s.id) ? '♥' : '♡'}</button>
-    </div>`;
-  }).join('');
-  renderHero();
-  const empty = $('#empty');
-  empty.hidden = list.length > 0;
-  if (!list.length) {
-    empty.textContent = !state.songs.length
-      ? 'Chưa có dữ liệu bài hát.\nVào GitHub → Actions → "Cập nhật bài hát hàng tuần" → Run workflow để tạo danh sách lần đầu.'
-      : state.tab === 'fav' ? 'Chưa có bài yêu thích. Bấm ♡ ở một bài.' : state.tab === 'new' ? 'Chưa có bài mới phát hành trong danh sách. Xem tab "Hot nhất".' : 'Không tìm thấy.';
-  }
+  renderToday(); renderLib();
+  fill('local', '#list-local'); fill('online', '#list-online');
 }
 
-function renderHero() {
-  const show = state.tab === 'new' && !state.q;
-  const fresh = state.songs.filter(isFreshSong).sort((x, y) => y.likes - x.likes).slice(0, 10);
-  $('#hero').hidden = !show || fresh.length < 3;
-  $('#hero-row').innerHTML = fresh.map((s) => {
-    const d = splitTitle(s);
-    return `<div class="card-s" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb)}" alt=""><b>${esc(d.name || s.title)}</b><span>${esc(d.fromTitle ? d.artist : s.artist)}</span></div>`;
-  }).join('');
+function openRow(id, l) {
+  const list = state.lists[l] || [];
+  const i = list.findIndex((s) => s.id === id);
+  if (i < 0) return;
+  state.queue = list;
+  playIndex(i);
 }
-
-$('#list').addEventListener('click', (e) => {
-  const row = e.target.closest('.row-song');
-  if (!row) return;
-  const id = row.dataset.id;
-  if (e.target.closest('.fav')) {
-    state.favs.has(id) ? state.favs.delete(id) : state.favs.add(id);
-    LS.set('favs', [...state.favs]);
-    return render();
-  }
-  const list = visible();
-  state.queue = list;
-  playIndex(list.findIndex((s) => s.id === id));
-});
-$('#hero-row').addEventListener('click', (e) => {
-  const c = e.target.closest('.card-s'); if (!c) return;
-  const list = state.songs.filter(isFreshSong).sort((x, y) => y.likes - x.likes).slice(0, 10);
-  state.queue = list;
-  playIndex(list.findIndex((s) => s.id === c.dataset.id));
-});
-$('#tabs').addEventListener('click', (e) => {
-  const b = e.target.closest('button'); if (!b) return;
-  state.tab = b.dataset.tab;
-  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+function toggleLib(id) {
+  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.songs);
+  if (inLib(id)) { state.lib = state.lib.filter((s) => s.id !== id); toast('Đã bỏ khỏi thư viện', 1500); }
+  else { const s = all.find((x) => x.id === id); if (!s) return; state.lib.push(slim(s)); toast('Đã thêm vào thư viện', 1500); }
+  LS.set('lib', state.lib);
   render();
+}
+document.addEventListener('click', (e) => {
+  const add = e.target.closest('.add');
+  if (add) { toggleLib(add.closest('.row').dataset.id); return; }
+  const r = e.target.closest('.row, .hero');
+  if (r) openRow(r.dataset.id, r.dataset.l);
 });
-$('#q').addEventListener('input', (e) => { state.q = e.target.value; render(); });
+
+$('#seg').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  LS.set('region', b.dataset.r); renderToday(); window.scrollTo(0, 0);
+});
+
+/* ---------- Thanh tab ---------- */
+function showPage(name) {
+  document.querySelectorAll('.page').forEach((p) => (p.hidden = p.id !== 'page-' + name));
+  document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
+  window.scrollTo(0, 0);
+  if (name === 'search') setTimeout(() => $('#q').focus(), 50);
+}
+$('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showPage(b.dataset.page); });
+
+/* ---------- Tìm kiếm ---------- */
+function searchLocal(q) {
+  const n = normalize(q);
+  const seen = new Set();
+  const pool = state.lib.concat(state.songs).filter((s) => !seen.has(s.id) && seen.add(s.id));
+  state.lists.local = n ? pool.filter((s) => normalize(s.title + ' ' + s.artist).includes(n)).slice(0, 30) : [];
+  fill('local', '#list-local');
+  $('#h-local').hidden = !state.lists.local.length;
+}
+const isoSec = (iso = '') => { const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
+
+async function searchOnline(q) {
+  const key = window.YT_KEY;
+  const st = $('#s-status');
+  if (!key) { st.textContent = 'Chưa cài khóa tìm kiếm YouTube (xem file config.js). Hiện chỉ tìm trong danh sách của app.'; return; }
+  st.textContent = 'Đang tìm trên YouTube...';
+  try {
+    const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 20, q, key }));
+    const sj = await sr.json();
+    if (!sr.ok) throw new Error(sj.error && sj.error.message || sr.status);
+    const ids = sj.items.map((x) => x.id.videoId).filter(Boolean);
+    if (!ids.length) { st.textContent = 'Không tìm thấy trên YouTube.'; state.lists.online = []; fill('online', '#list-online'); $('#h-online').hidden = true; return; }
+    const vr = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,statistics,contentDetails', id: ids.join(','), key }));
+    const vj = await vr.json();
+    if (!vr.ok) throw new Error(vj.error && vj.error.message || vr.status);
+    state.lists.online = vj.items.map((v) => ({
+      id: v.id, title: v.snippet.title,
+      artist: v.snippet.channelTitle.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim(),
+      thumb: (v.snippet.thumbnails.medium || v.snippet.thumbnails.default || {}).url || '',
+      likes: Number(v.statistics.likeCount || 0), duration: isoSec(v.contentDetails.duration), published: v.snippet.publishedAt,
+    })).filter((s) => s.duration >= 60 && s.duration <= 900);
+    fill('online', '#list-online');
+    $('#h-online').hidden = !state.lists.online.length;
+    st.textContent = state.lists.online.length ? '' : 'Chỉ thấy video ngắn (Shorts) hoặc quá dài, không phù hợp.';
+  } catch (err) {
+    st.textContent = /quota/i.test(String(err.message)) ? 'Hôm nay đã hết lượt tìm trên YouTube, thử lại vào ngày mai.' : 'Không tìm được trên YouTube: ' + err.message;
+  }
+}
+$('#q').addEventListener('input', (e) => {
+  const q = e.target.value;
+  searchLocal(q);
+  if (!q.trim()) { $('#s-status').textContent = ''; state.lists.online = []; fill('online', '#list-online'); $('#h-online').hidden = true; }
+});
+$('#sform').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = $('#q').value.trim();
+  if (q.length < 2) return;
+  $('#q').blur();
+  searchLocal(q);
+  searchOnline(q);
+});
 
 /* ---------- Cài đặt cách phát ---------- */
 function openSetup() {
@@ -367,9 +440,12 @@ async function loadSongs() {
     const j = await (await fetch('data/songs.json', { cache: 'no-cache' })).json();
     state.songs = j.songs || []; state.updatedAt = j.updatedAt;
   } catch { state.songs = []; }
-  $('#updated').textContent = state.updatedAt
-    ? `Cập nhật ${new Date(state.updatedAt).toLocaleDateString('vi-VN')} · ${state.songs.length} bài`
-    : 'Chưa có dữ liệu';
+  // chuyển các bài yêu thích cũ (bản trước) sang thư viện
+  const oldFavs = LS.get('favs', []);
+  if (oldFavs.length && !state.lib.length) {
+    state.lib = state.songs.filter((s) => oldFavs.includes(s.id)).map(slim);
+    LS.set('lib', state.lib);
+  }
   render();
 }
 
