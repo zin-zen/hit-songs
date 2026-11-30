@@ -128,7 +128,7 @@ function playIndex(i) {
     try { yt && yt.pauseVideo(); } catch {}
     $('#yt-wrap').hidden = true;
     clock = { base: 0, startedAt: 0, running: false };
-    $('#start').textContent = '▶ Phát trong ' + appName();
+    $('#start').textContent = 'Phát trong ' + appName();
     $('#start-box').hidden = false;
   }
   openLyrics();
@@ -163,11 +163,13 @@ function setAccent(song) {
   } catch {}
 }
 
+const PLAY_SVG = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+const PAUSE_SVG = '<svg viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.3"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.3"/></svg>';
 function updateChrome() {
   $('#reopen').hidden = mode() === 'yt';
   $('#mode-btn').textContent = mode() === 'yt' ? 'Trong app' : '↗ ' + appName();
-  const icon = isPlaying() ? '⏸' : '▶';
-  $('#play').textContent = icon; $('#mini-play').textContent = icon;
+  const icon = isPlaying() ? PAUSE_SVG : PLAY_SVG;
+  $('#play').innerHTML = icon; $('#mini-play').innerHTML = icon;
   $('#lv').classList.toggle('playing', !!isPlaying());
 }
 

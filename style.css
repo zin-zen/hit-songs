@@ -84,7 +84,8 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 #lv #play { background: var(--acc); color: #05060a; width: 64px; height: 64px; border-radius: 50%; padding: 0; }
 #offset { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; color: rgba(255,255,255,.6); }
 #offset button { padding: 5px 10px; font-size: 13px; }
-#yt-wrap { margin: 0 14px 6px; aspect-ratio: 16 / 9; max-height: 24vh; border-radius: 12px; overflow: hidden; background: #000; }
+#yt-wrap { margin: 0 auto 6px; height: 19vh; max-width: calc(100% - 28px); aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; flex: none; }
+#lv.v-disc #yt-wrap, #lv.v-karaoke #yt-wrap { height: 11vh; }
 #yt-wrap iframe { width: 100%; height: 100%; }
 #start-box { padding: 6px 18px; text-align: center; }
 #start-box .primary { width: 100%; padding: 14px; font-size: 17px; background: var(--acc); color: #05060a; }
@@ -110,19 +111,19 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 .seg button.on { background: var(--card); box-shadow: 0 2px 6px rgba(0,0,0,.14); }
 
 /* Chế độ xem: Lời / Đĩa / Karaoke */
-#views { display: flex; gap: 8px; justify-content: center; padding: 2px 14px 6px; }
+#views { flex: none; display: flex; gap: 8px; justify-content: center; padding: 2px 14px 6px; }
 #views button { font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px; }
 #views button.on { background: #fff; color: #111; }
-#disc-pane, #kara { display: none; flex: 1; min-height: 0; flex-direction: column; align-items: center; justify-content: center; padding: 0 22px; text-align: center; }
+#disc-pane, #kara { display: none; flex: 1; min-height: 0; overflow: hidden; flex-direction: column; align-items: center; justify-content: center; padding: 0 22px; text-align: center; }
 #lv.v-disc #disc-pane { display: flex; }
 #lv.v-karaoke #kara { display: flex; }
 #lv.v-disc #lyrics, #lv.v-karaoke #lyrics { display: none; }
-#disc { position: relative; width: min(72vw, 330px); aspect-ratio: 1; border-radius: 50%; padding: 7%; background: radial-gradient(circle, #1b1b1f 0 30%, #0c0c0f 31% 33%, #222 34% 60%, #0c0c0f 61% 100%); box-shadow: 0 18px 50px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.08); animation: spin 14s linear infinite; animation-play-state: paused; }
+#disc { position: relative; flex: none; height: min(34vh, 72vw, 320px); aspect-ratio: 1; border-radius: 50%; padding: 7%; background: radial-gradient(circle, #1b1b1f 0 30%, #0c0c0f 31% 33%, #222 34% 60%, #0c0c0f 61% 100%); box-shadow: 0 18px 50px rgba(0,0,0,.6), inset 0 0 0 2px rgba(255,255,255,.08); animation: spin 14s linear infinite; animation-play-state: paused; }
 #lv.playing #disc { animation-play-state: running; }
 #disc img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 #disc i { position: absolute; left: 50%; top: 50%; width: 9%; height: 9%; transform: translate(-50%, -50%); border-radius: 50%; background: #0b0d14; box-shadow: 0 0 0 3px rgba(255,255,255,.25); }
 @keyframes spin { to { transform: rotate(360deg); } }
-#disc-line { margin: 26px 0 14px; min-height: 2.6em; font-size: 20px; font-weight: 700; line-height: 1.3; text-shadow: 0 0 20px var(--acc); }
+#disc-line { margin: 14px 0 8px; min-height: 2.6em; font-size: 20px; font-weight: 700; line-height: 1.3; text-shadow: 0 0 20px var(--acc); }
 .disc-btns { display: flex; gap: 10px; }
 .disc-btns .pick, .disc-btns button { font-size: 13px; padding: 8px 14px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; }
 #kara p { margin: 0; }
@@ -132,3 +133,18 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 #k-cur span { color: transparent; background: linear-gradient(90deg, var(--acc, #4ade80) 0 var(--p, 0%), rgba(255,255,255,.85) var(--p, 0%) 100%); -webkit-background-clip: text; background-clip: text; }
 #k-next { font-size: 24px; margin-bottom: 12px; }
 #k-next2 { font-size: 20px; opacity: .6; }
+#lv-bottom { flex: none; }
+.lv-top { flex: none; }
+
+/* Biểu tượng nút (SVG) */
+#lv-close svg, #controls svg, #mini-play svg { width: 26px; height: 26px; fill: currentColor; display: block; margin: auto; }
+#controls svg[fill="none"] { fill: none; }
+#lv-close { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
+#controls button { width: 52px; height: 52px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: rgba(255,255,255,.92); }
+#controls #prev svg, #controls #next svg { width: 30px; height: 30px; }
+#lv #play { width: 72px; height: 72px; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+#lv #play svg { width: 34px; height: 34px; }
+#controls #shuffle, #controls #reopen { color: rgba(255,255,255,.55); }
+#controls #shuffle.on { color: var(--acc); }
+#controls #shuffle svg, #controls #reopen svg { width: 22px; height: 22px; }
+#mini-play { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
