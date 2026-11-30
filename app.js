@@ -112,6 +112,7 @@ function playIndex(i) {
   state.idx = i; state.song = song;
   const d = splitTitle(song);
   $('#lv-cover').src = $('#mini-cover').src = song.thumb;
+  $('#disc-img').src = LS.get('disc-photo', '') || song.thumb;
   $('#lv-title').textContent = $('#mini-title').textContent = d.name || song.title;
   $('#lv-artist').textContent = $('#mini-artist').textContent = d.fromTitle ? d.artist : song.artist;
   $('#t-all').textContent = fmtTime(song.duration * 1000);
@@ -167,6 +168,7 @@ function updateChrome() {
   $('#mode-btn').textContent = mode() === 'yt' ? 'Trong app' : '↗ ' + appName();
   const icon = isPlaying() ? '⏸' : '▶';
   $('#play').textContent = icon; $('#mini-play').textContent = icon;
+  $('#lv').classList.toggle('playing', !!isPlaying());
 }
 
 /* ---------- Lời bài hát (LRCLIB) ---------- */
@@ -218,10 +220,19 @@ function frame() {
   $('#bar-fill').style.width = Math.min(100, (p / total) * 100) + '%';
   $('#t-cur').textContent = fmtTime(p);
   if (mode() === 'ext' && clock.running && p > total + 4000) { clock.base = total; clock.running = false; updateChrome(); }
-  if (!lines.length) return;
+  if (!lines.length) { if (view !== 'lyrics') { $('#k-cur span').textContent = ''; $('#disc-line').textContent = ''; } return; }
   const i = findLine(lines, p + offsetMs());
+  if (view === 'karaoke' && i >= 0) {
+    const t0 = lines[i].t, t1 = i + 1 < lines.length ? lines[i + 1].t : t0 + 5000;
+    const f = Math.max(0, Math.min(1, (p + offsetMs() - t0) / Math.max(800, Math.min(t1 - t0, 9000) * 0.92)));
+    $('#k-cur').firstElementChild.style.setProperty('--p', (f * 100).toFixed(1) + '%');
+  }
   if (i === curLine) return;
   curLine = i;
+  const tx = (k) => (lines[k] ? lines[k].text || '♪' : '');
+  $('#k-prev').textContent = tx(i - 1); $('#k-cur').firstElementChild.textContent = i >= 0 ? tx(i) : '♪';
+  $('#k-next').textContent = tx(i + 1); $('#k-next2').textContent = tx(i + 2);
+  $('#disc-line').textContent = i >= 0 ? tx(i) : '';
   const kids = $('#lyrics').children;
   for (let k = 0; k < kids.length; k++) kids[k].className = k === i ? 'cur' : k < i ? 'past' : '';
   if (i >= 0 && performance.now() - lastUserScroll > 4000) {
@@ -230,10 +241,36 @@ function frame() {
   }
 }
 
+/* ---------- Chế độ xem: Lời / Đĩa / Karaoke ---------- */
+let view = LS.get('view', 'lyrics');
+function applyView() {
+  const lv = $('#lv');
+  lv.classList.remove('v-lyrics', 'v-disc', 'v-karaoke');
+  lv.classList.add('v-' + view);
+  document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
+  curLine = -2;
+}
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => { view = b.dataset.v; LS.set('view', view); applyView(); }));
+function discSrc() { return LS.get('disc-photo', '') || (state.song ? state.song.thumb : ''); }
+function refreshDisc() { $('#disc-img').src = discSrc(); }
+$('#disc-file').onchange = (e) => {
+  const f = e.target.files && e.target.files[0]; if (!f) return;
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const s = 480, c = document.createElement('canvas'); c.width = c.height = s;
+    const m = Math.min(img.width, img.height);
+    c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
+    try { LS.set('disc-photo', c.toDataURL('image/jpeg', 0.82)); } catch { toast('Ảnh quá lớn'); }
+    URL.revokeObjectURL(url); refreshDisc(); toast('Đã đổi ảnh đĩa');
+  };
+  img.src = url; e.target.value = '';
+};
+$('#disc-reset').onclick = () => { LS.set('disc-photo', ''); refreshDisc(); };
+
 /* ---------- Màn hình lời ---------- */
 let wakeLock = null;
 async function wake() { try { if ('wakeLock' in navigator && !$('#lv').hidden && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
-function openLyrics() { $('#lv').hidden = false; wake(); }
+function openLyrics() { applyView(); $('#lv').hidden = false; wake(); }
 function closeLyrics() { $('#lv').hidden = true; try { wakeLock && wakeLock.release(); } catch {} }
 document.addEventListener('visibilitychange', wake);
 $('#lv-close').onclick = closeLyrics;

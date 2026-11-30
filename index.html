@@ -77,6 +77,25 @@
       <button id="start" class="primary"></button>
       <p>Nhạc phát trong app bạn chọn. Khi nghe tới câu nào, chạm vào câu đó để lời khớp lại với nhạc.</p>
     </div>
+    <div id="views">
+      <button data-v="lyrics" class="on">Lời</button>
+      <button data-v="disc">Đĩa</button>
+      <button data-v="karaoke">Karaoke</button>
+    </div>
+    <div id="disc-pane">
+      <div id="disc"><img id="disc-img" alt=""><i></i></div>
+      <p id="disc-line"></p>
+      <div class="disc-btns">
+        <label class="pick">Đổi ảnh đĩa<input id="disc-file" type="file" accept="image/*" hidden></label>
+        <button id="disc-reset">Dùng ảnh bài hát</button>
+      </div>
+    </div>
+    <div id="kara">
+      <p id="k-prev"></p>
+      <p id="k-cur"><span></span></p>
+      <p id="k-next"></p>
+      <p id="k-next2"></p>
+    </div>
     <div id="lyrics"></div>
     <div id="lv-bottom">
       <div id="bar"><i id="bar-fill"></i></div>
