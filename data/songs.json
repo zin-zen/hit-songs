@@ -1,1 +1,28 @@
-{"updatedAt":null,"minLikes":1000000,"songs":[]}
+{
+ "updatedAt": "2026-11-30T05:04:34.761Z",
+ "minLikes": 1000000,
+ "songs": [
+  {
+   "id": "-5ZXrO_lYSA",
+   "title": "LISA - Tarantino (Official Music Video)",
+   "artist": "LISAOfficial",
+   "thumb": "https://i.ytimg.com/vi/-5ZXrO_lYSA/mqdefault.jpg",
+   "likes": 1279038,
+   "views": 87750770,
+   "duration": 217,
+   "published": "2026-10-23T04:00:07Z",
+   "addedAt": "2026-11-30T05:04:34.755Z"
+  },
+  {
+   "id": "Mmw-PpWhKFg",
+   "title": "K/DA - FIRESTARTER ft. MIYEON and SOYEON of i-dle, Sophie Powers, Mimi Webb (Official Music Video)",
+   "artist": "League of Legends",
+   "thumb": "https://i.ytimg.com/vi/Mmw-PpWhKFg/mqdefault.jpg",
+   "likes": 1107257,
+   "views": 64242411,
+   "duration": 207,
+   "published": "2026-10-19T01:55:09Z",
+   "addedAt": "2026-11-30T05:04:34.755Z"
+  }
+ ]
+}
