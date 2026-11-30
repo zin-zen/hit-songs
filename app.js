@@ -260,7 +260,7 @@ let view = LS.get('view', 'lyrics');
 const BEAT_RE = /instrumental|beat|off[\s-]*vocal|no[\s-]*vocal|karaoke|backing|inst\b/i;
 const BAD_RE = /with\s*(lead\s*)?vocal|guide|cover|remix|live|reaction|lyrics?\s*video|official\s*(music\s*)?video|\bmv\b|sped|slowed|nightcore/i;
 async function findBeats(song) {
-  const cached = LS.get('beats:' + song.id);
+  const cached = LS.get('beats2:' + song.id);
   if (cached && cached.length) return cached;
   const key = window.YT_KEY; if (!key) throw new Error('nokey');
   const { artist, name } = splitTitle(song);
@@ -273,10 +273,10 @@ async function findBeats(song) {
   const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
   const tol = Math.max(40, song.duration * 0.25), nn = normalize(name);
   const list = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }))
-    .filter((v) => BEAT_RE.test(v.title) && !BAD_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
+    .filter((v) => normalize(v.title).includes(nn) && BEAT_RE.test(v.title) && !BAD_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
     .map((v) => ({ ...v, score: (normalize(v.title).includes(nn) ? 0 : 1000) + (/instrumental|off[\s-]*vocal|no[\s-]*vocal/i.test(v.title) ? 0 : 200) + Math.abs(v.duration - song.duration) }))
     .sort((x, y) => x.score - y.score).slice(0, 5).map((v) => ({ id: v.id, title: v.title, duration: v.duration }));
-  if (list.length) LS.set('beats:' + song.id, list);
+  if (list.length) LS.set('beats2:' + song.id, list);
   return list;
 }
 async function useBeat(song, start, idx) {
