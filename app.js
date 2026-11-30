@@ -12,9 +12,11 @@ const state = {
   favs: new Set(LS.get('favs', [])),
   queue: [], idx: -1, song: null, shuffle: false,
 };
-const mode = () => LS.get('mode', 'ext');      // 'ext' = app nhạc ngoài, 'yt' = phát trong app
+const mode = () => LS.get('mode', 'yt');       // 'yt' = phát trong app (lời chuẩn), 'ext' = app nhạc ngoài
 const extApp = () => LS.get('app', 'spotify');
-const offsetMs = () => LS.get('offset', 0);
+const offsetMs = () => (state.song ? LS.get('off:' + state.song.id, 0) : 0); // chỉnh lệch lời riêng cho từng bài
+const FRESH_MS = 120 * 864e5;
+const isFreshSong = (s) => Date.now() - Date.parse(s.published) <= FRESH_MS;
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms); }
@@ -108,6 +110,8 @@ function playIndex(i) {
   $('#t-all').textContent = fmtTime(song.duration * 1000);
   $('#mini').hidden = false;
   loadLyrics(song);
+  setAccent(song);
+  showOffset();
   if (mode() === 'yt') {
     if (clock.running) clock.running = false;
     $('#yt-wrap').hidden = false; $('#start-box').hidden = true;
@@ -124,7 +128,36 @@ function playIndex(i) {
   render();
 }
 
+function setAccent(song) {
+  const lv = $('#lv');
+  lv.style.setProperty('--cover', `url("${song.thumb.replace(/"/g, '')}")`);
+  lv.style.setProperty('--acc', '#1ed760');
+  try {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!state.song || state.song.id !== song.id) return;
+      const c = document.createElement('canvas'); c.width = c.height = 12;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, 12, 12);
+      const d = g.getImageData(0, 0, 12, 12).data;
+      let best = null, bs = -1;
+      for (let i = 0; i < d.length; i += 4) {
+        const r = d[i], gg = d[i + 1], b = d[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        const sat = mx ? (mx - mn) / mx : 0, sc = sat * (mx / 255) + (mx > 90 ? 0.2 : 0);
+        if (sc > bs) { bs = sc; best = [r, gg, b]; }
+      }
+      if (best) {
+        const m = Math.max(...best) || 1, k = 235 / m; // làm sáng để dễ đọc trên nền tối
+        lv.style.setProperty('--acc', `rgb(${best.map((x) => Math.min(255, Math.round(x * k))).join(',')})`);
+      }
+    };
+    img.src = song.thumb;
+  } catch {}
+}
+
 function updateChrome() {
+  $('#reopen').hidden = mode() === 'yt';
+  $('#mode-btn').textContent = mode() === 'yt' ? 'Trong app' : '↗ ' + appName();
   const icon = isPlaying() ? '⏸' : '▶';
   $('#play').textContent = icon; $('#mini-play').textContent = icon;
 }
@@ -224,37 +257,65 @@ $('#prev').onclick = () => {
 };
 $('#shuffle').onclick = () => { state.shuffle = !state.shuffle; $('#shuffle').classList.toggle('on', state.shuffle); toast(state.shuffle ? 'Bật phát ngẫu nhiên' : 'Tắt phát ngẫu nhiên'); };
 function showOffset() { const v = offsetMs() / 1000; $('#off-val').textContent = (v > 0 ? '+' : '') + String(v).replace('.', ',') + 's'; }
-$('#off-minus').onclick = () => { LS.set('offset', offsetMs() - 500); showOffset(); curLine = -2; };
-$('#off-plus').onclick = () => { LS.set('offset', offsetMs() + 500); showOffset(); curLine = -2; };
+function bumpOffset(d) { if (!state.song) return; LS.set('off:' + state.song.id, offsetMs() + d); showOffset(); curLine = -2; }
+$('#off-minus').onclick = () => bumpOffset(-500);
+$('#off-plus').onclick = () => bumpOffset(500);
+$('#mode-btn').onclick = () => {
+  LS.set('mode', mode() === 'yt' ? 'ext' : 'yt');
+  clock = { base: 0, startedAt: 0, running: false };
+  try { yt && yt.pauseVideo(); } catch {}
+  if (state.song) playIndex(state.idx);
+  toast(mode() === 'yt' ? 'Phát trong app: lời chuẩn, giữ màn hình sáng' : 'Mở bằng ' + appName() + ': nghe được khi tắt màn hình');
+};
 
 /* ---------- Danh sách ---------- */
 function visible() {
   let a = state.songs.slice();
-  if (state.tab === 'new') { const cut = Date.now() - 8 * 864e5; a = a.filter((s) => Date.parse(s.addedAt) >= cut); }
+  if (state.tab === 'new') { a = a.filter(isFreshSong).sort((x, y) => Date.parse(y.published) - Date.parse(x.published)); }
   else if (state.tab === 'fav') a = a.filter((s) => state.favs.has(s.id));
-  if (state.tab === 'all') a.sort((x, y) => y.likes - x.likes);
+  else a.sort((x, y) => y.likes - x.likes);
   const q = normalize(state.q);
   if (q) a = a.filter((s) => normalize(s.title + ' ' + s.artist).includes(q));
   return a;
 }
 
+function ago(iso) {
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
+  return d < 1 ? 'hôm nay' : d < 31 ? d + ' ngày trước' : Math.floor(d / 30) + ' tháng trước';
+}
+
 function render() {
   const list = visible();
-  $('#list').innerHTML = list.map((s) => {
+  const rank = state.tab === 'all' && !state.q;
+  $('#list').innerHTML = list.map((s, i) => {
     const d = splitTitle(s);
+    const fresh = isFreshSong(s);
+    const sub = state.tab === 'new' ? `${ago(s.published)} · ${fmtLikes(s.likes)}` : fmtLikes(s.likes);
     return `<div class="row-song${state.song && state.song.id === s.id ? ' playing' : ''}" data-id="${esc(s.id)}">
+      ${rank ? `<i class="rk">${i + 1}</i>` : ''}
       <img loading="lazy" src="${esc(s.thumb)}" alt="">
-      <div class="meta"><b class="t">${esc(d.name || s.title)}</b><span>${esc(d.fromTitle ? d.artist : s.artist)} · ${fmtLikes(s.likes)}</span></div>
+      <div class="meta"><b class="t">${esc(d.name || s.title)}${fresh && state.tab !== 'new' ? ' <em class="new">MỚI</em>' : ''}</b><span class="a">${esc(d.fromTitle ? d.artist : s.artist)}</span><span class="l">${sub}</span></div>
       <button class="fav" aria-label="Yêu thích">${state.favs.has(s.id) ? '♥' : '♡'}</button>
     </div>`;
   }).join('');
+  renderHero();
   const empty = $('#empty');
   empty.hidden = list.length > 0;
   if (!list.length) {
     empty.textContent = !state.songs.length
       ? 'Chưa có dữ liệu bài hát.\nVào GitHub → Actions → "Cập nhật bài hát hàng tuần" → Run workflow để tạo danh sách lần đầu.'
-      : state.tab === 'fav' ? 'Chưa có bài yêu thích. Bấm ♡ ở một bài.' : state.tab === 'new' ? 'Tuần này chưa có bài mới. Xem tab "Tất cả".' : 'Không tìm thấy.';
+      : state.tab === 'fav' ? 'Chưa có bài yêu thích. Bấm ♡ ở một bài.' : state.tab === 'new' ? 'Chưa có bài mới phát hành trong danh sách. Xem tab "Hot nhất".' : 'Không tìm thấy.';
   }
+}
+
+function renderHero() {
+  const show = state.tab === 'new' && !state.q;
+  const fresh = state.songs.filter(isFreshSong).sort((x, y) => y.likes - x.likes).slice(0, 10);
+  $('#hero').hidden = !show || fresh.length < 3;
+  $('#hero-row').innerHTML = fresh.map((s) => {
+    const d = splitTitle(s);
+    return `<div class="card-s" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb)}" alt=""><b>${esc(d.name || s.title)}</b><span>${esc(d.fromTitle ? d.artist : s.artist)}</span></div>`;
+  }).join('');
 }
 
 $('#list').addEventListener('click', (e) => {
@@ -269,6 +330,12 @@ $('#list').addEventListener('click', (e) => {
   const list = visible();
   state.queue = list;
   playIndex(list.findIndex((s) => s.id === id));
+});
+$('#hero-row').addEventListener('click', (e) => {
+  const c = e.target.closest('.card-s'); if (!c) return;
+  const list = state.songs.filter(isFreshSong).sort((x, y) => y.likes - x.likes).slice(0, 10);
+  state.queue = list;
+  playIndex(list.findIndex((s) => s.id === c.dataset.id));
 });
 $('#tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;

@@ -15,18 +15,24 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="glow" aria-hidden="true"></div>
   <header>
     <div>
-      <h1>Hit 1M <small>nhạc tiếng Anh &gt; 1 triệu like</small></h1>
+      <h1>Hit<span>1M</span></h1>
       <div id="updated"></div>
     </div>
     <button id="gear" aria-label="Cách phát nhạc">⚙</button>
   </header>
 
+  <section id="hero" hidden>
+    <h2>Mới phát hành</h2>
+    <div id="hero-row"></div>
+  </section>
+
   <nav id="tabs">
-    <button data-tab="new" class="on">Mới tuần này</button>
-    <button data-tab="all">Tất cả</button>
-    <button data-tab="fav">Yêu thích</button>
+    <button data-tab="new" class="on">🔥 Mới ra</button>
+    <button data-tab="all">Hot nhất</button>
+    <button data-tab="fav">♥ Yêu thích</button>
   </nav>
   <input id="q" type="search" placeholder="Tìm bài hát, ca sĩ..." autocomplete="off">
 
@@ -40,10 +46,12 @@
   </div>
 
   <section id="lv" hidden>
+    <div id="lv-bg" aria-hidden="true"></div>
     <div class="lv-top">
       <button id="lv-close" aria-label="Đóng">⌄</button>
       <img id="lv-cover" alt="">
       <div class="meta"><b id="lv-title"></b><span id="lv-artist"></span></div>
+      <button id="mode-btn" aria-label="Đổi cách phát"></button>
     </div>
     <div id="yt-wrap" hidden><div id="player"></div></div>
     <div id="start-box" hidden>
@@ -73,8 +81,10 @@
   <section id="setup" hidden>
     <div class="card">
       <h2>Cách phát nhạc</h2>
+      <label class="opt"><input type="radio" name="mode" value="yt">
+        <span><b>Phát ngay trong app</b> (khuyên dùng)<br>Chỉ dùng một app, lời khớp chính xác từng giây vì app biết nhạc đang ở đâu. Cần để màn hình sáng khi nghe (app tự giữ sáng); khoá màn hình thì nhạc dừng.</span></label>
       <label class="opt"><input type="radio" name="mode" value="ext">
-        <span><b>Dùng app nhạc trên điện thoại</b> (miễn phí)<br>Bấm bài là mở app bạn chọn; lời chạy theo đồng hồ và căn lại bằng cách chạm vào câu đang hát. Âm thanh theo chất lượng của app đó.</span></label>
+        <span><b>Mở bằng app nhạc khác</b> (Spotify...)<br>Nghe được khi tắt màn hình, nhưng phải qua lại hai app và lời trong app này chỉ khớp tương đối. Nên bật lời ngay trong Spotify.</span></label>
       <div id="ext-apps">Mở bằng:
         <select id="ext-app">
           <option value="spotify">Spotify (nghe được khi tắt màn hình, bản miễn phí có quảng cáo)</option>
@@ -82,8 +92,6 @@
           <option value="apple">Apple Music (mở trang tìm kiếm)</option>
         </select>
       </div>
-      <label class="opt"><input type="radio" name="mode" value="yt">
-        <span><b>Phát ngay trong app</b> (qua YouTube)<br>Lời khớp chính xác từng giây vì app biết nhạc đang ở đâu; có khung video nhỏ, và có thể ngừng khi khoá màn hình.</span></label>
       <div class="row"><button id="setup-close" class="primary">Xong</button></div>
     </div>
   </section>

@@ -17,7 +17,15 @@
       .replace(/\s+/g, ' ')
       .trim();
     const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
-    if (m) return { artist: m[1].trim(), name: m[2].trim(), fromTitle: true };
+    if (m) {
+      let a = m[1].trim(), n = m[2].trim();
+      // Tiêu đề kiểu "Bài hát - Ca sĩ": nếu tên kênh trùng vế phải thì đảo lại
+      const ch = normalize(firstArtist(song.artist));
+      const na = normalize(a), nn = normalize(n);
+      const hit = (x) => ch && x && (x.includes(ch) || ch.includes(x));
+      if (hit(nn) && !hit(na)) [a, n] = [n, a];
+      return { artist: a, name: n, fromTitle: true };
+    }
     return { artist: song.artist || '', name: t, fromTitle: false };
   }
 

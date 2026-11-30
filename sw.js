@@ -1,4 +1,4 @@
-const CACHE = 'hit1m-v4';
+const CACHE = 'hit1m-v5';
 const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
