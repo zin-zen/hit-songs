@@ -495,6 +495,64 @@ function toggleLib(id) {
 }
 /* ---------- Hàng chờ karaoke ---------- */
 const party = () => LS.get('party', []) || [];
+/* Phòng chung: các máy cùng mã phòng dùng chung một hàng chờ, qua dịch vụ ntfy.sh (miễn phí, không cần tài khoản) */
+const room = () => LS.get('room', '') || '';
+const roomUrl = () => 'https://ntfy.sh/hit1m-' + room();
+const doneQ = new Set(LS.get('pdone', []) || []);
+const newQid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function qApply(ev) {
+  let p = party();
+  if (ev.t === 'add' && ev.e && ev.e.qid) {
+    if (doneQ.has(ev.e.qid) || p.some((x) => x.qid === ev.e.qid)) return;
+    p.push(ev.e);
+  } else if (ev.t === 'del') { doneQ.add(ev.q); p = p.filter((x) => x.qid !== ev.q); }
+  else if (ev.t === 'clear') { p.forEach((x) => doneQ.add(x.qid)); p = []; }
+  LS.set('party', p); LS.set('pdone', [...doneQ].slice(-300));
+}
+function qPublish(ev) {
+  qApply(ev); renderParty();
+  if (room()) fetch(roomUrl(), { method: 'POST', body: JSON.stringify(ev) }).catch(() => toast('Không gửi được lên phòng chung (mất mạng?)', 2500));
+}
+let polling = false;
+async function pollRoom() {
+  if (!room() || polling || document.hidden) return;
+  polling = true;
+  try {
+    const since = LS.get('roomlast', '') || '12h';
+    const r = await fetch(`${roomUrl()}/json?poll=1&since=${encodeURIComponent(since)}`);
+    const txt = await r.text(); let changed = false;
+    for (const line of txt.split('\n')) {
+      if (!line.trim()) continue;
+      let m; try { m = JSON.parse(line); } catch { continue; }
+      if (m.event !== 'message') continue;
+      LS.set('roomlast', m.id);
+      try { qApply(JSON.parse(m.message)); changed = true; } catch {}
+    }
+    if (changed) renderParty();
+  } catch {}
+  polling = false;
+}
+setInterval(pollRoom, 3000);
+document.addEventListener('visibilitychange', pollRoom);
+function renderRoom() {
+  const r = room();
+  $('#room-txt').textContent = r ? 'Phòng chung: ' + r.toUpperCase() : 'Hàng chờ riêng trên máy này';
+  $('#room-new').hidden = $('#room-join').hidden = !!r; $('#room-leave').hidden = !r;
+  $('#tv-title').textContent = r ? 'Hàng chờ · phòng ' + r.toUpperCase() : 'Hàng chờ';
+}
+function joinRoom(code) {
+  LS.set('room', code); LS.set('roomlast', ''); LS.set('party', []); renderRoom(); renderParty(); pollRoom();
+}
+$('#room-new').onclick = () => {
+  const ch = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
+  for (let i = 0; i < 6; i++) c += ch[Math.floor(Math.random() * ch.length)];
+  joinRoom(c); toast('Đã tạo phòng ' + c.toUpperCase() + '. Báo mã này cho mọi người nhập vào.', 4000);
+};
+$('#room-join').onclick = () => {
+  const c = (window.prompt('Nhập mã phòng (6 ký tự)') || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (c.length >= 4) { joinRoom(c); toast('Đã vào phòng ' + c.toUpperCase(), 2500); }
+};
+$('#room-leave').onclick = () => { LS.set('room', ''); LS.set('roomlast', ''); renderRoom(); toast('Đã rời phòng chung', 1800); };
 function renderParty() {
   const p = party();
   $('#list-party').innerHTML = p.map((s, i) => {
@@ -505,6 +563,7 @@ function renderParty() {
   }).join('');
   $('#list-party').hidden = !p.length; $('#party-empty').hidden = p.length > 0;
   $('#party-clear').hidden = !p.length;
+  renderRoom();
   $('#tv-list').innerHTML = p.length ? p.slice(0, 6).map((s, i) => {
     const d = splitTitle(s);
     return `<div class="tq"><span>${i + 1}</span><div><b>${esc(d.name || s.title)}</b><em>${s.who ? '🎤 ' + esc(s.who) : ''}</em></div></div>`;
@@ -527,18 +586,18 @@ function addParty(id) {
   const ans = window.prompt('Ai sẽ hát bài này? (để trống nếu không cần)', LS.get('who', '') || '');
   if (ans === null) return;
   const who = ans.trim().slice(0, 16); LS.set('who', who);
-  const p = party(); p.push(Object.assign(slim(s), { who })); LS.set('party', p); renderParty();
-  toast(`Đã xếp vào hàng chờ · thứ ${p.length}${who ? ' · ' + who : ''}`, 1800);
+  qPublish({ t: 'add', e: Object.assign(slim(s), { who, qid: newQid() }) });
+  toast(`Đã xếp vào hàng chờ · thứ ${party().length}${who ? ' · ' + who : ''}`, 1800);
 }
-function nextFromParty() {
-  const p = party(); if (!p.length) return false;
-  const s = p.shift(); LS.set('party', p);
+function nextFromParty(i = 0) {
+  const p = party(); if (!p[i]) return false;
+  const s = p[i]; qPublish({ t: 'del', q: s.qid });
   state.queue = state.queue.slice(); state.queue.splice(state.idx + 1, 0, s);
-  playIndex(state.idx + 1); renderParty();
+  playIndex(state.idx + 1);
   toast('Đến lượt ' + (s.who || 'bài kế tiếp') + '!', 2200);
   return true;
 }
-$('#party-clear').onclick = () => { LS.set('party', []); renderParty(); toast('Đã xóa hàng chờ', 1500); };
+$('#party-clear').onclick = () => { qPublish({ t: 'clear' }); toast('Đã xóa hàng chờ', 1500); };
 $('#q-add').onclick = () => { if (state.song) addParty(state.song.id); };
 document.addEventListener('click', (e) => {
   const q = e.target.closest('.qadd');
@@ -547,8 +606,8 @@ document.addEventListener('click', (e) => {
   if (pr) {
     const i = +pr.dataset.i, act = e.target.closest('[data-act]');
     const p = party();
-    if (act && act.dataset.act === 'del') { p.splice(i, 1); LS.set('party', p); renderParty(); }
-    else if (p[i]) { const [s] = p.splice(i, 1); LS.set('party', p); p.unshift(s); LS.set('party', p); nextFromParty(); }
+    if (act && act.dataset.act === 'del') { if (p[i]) qPublish({ t: 'del', q: p[i].qid }); }
+    else if (p[i]) nextFromParty(i);
     return;
   }
   const add = e.target.closest('.add');

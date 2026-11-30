@@ -313,3 +313,7 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
   #lv.tv #controls button:not(#play) { height: 36px; }
   #lv.tv #bar { height: 28px; }
 }
+
+.room { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 0 16px 10px; font-size: 14px; }
+.room #room-txt { font-weight: 600; } .room-btns { display: flex; gap: 8px; }
+.room button { padding: 8px 14px; border-radius: 999px; border: 0; background: var(--fill); color: var(--accent); font-size: 13px; font-weight: 600; }
