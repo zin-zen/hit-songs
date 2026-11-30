@@ -1,8 +1,8 @@
-const CACHE = 'hit1m-v23';
+const CACHE = 'hit1m-v24';
 const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   } else {
     e.respondWith(
       caches.match(e.request).then((hit) => {
-        const fresh = fetch(e.request)
+        const fresh = fetch(e.request, { cache: 'no-cache' })
           .then((r) => {
             const copy = r.clone();
             caches.open(CACHE).then((c) => c.put(e.request, copy));
