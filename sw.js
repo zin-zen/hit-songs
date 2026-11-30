@@ -1,4 +1,4 @@
-const CACHE = 'hit1m-v25';
+const CACHE = 'hit1m-v26';
 const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Dữ liệu bài hát: ưu tiên mạng để luôn mới, mất mạng thì dùng bản đã lưu
-  const networkFirst = url.pathname.endsWith('songs.json') || url.pathname.endsWith('config.js');
+  const networkFirst = /\.(json|js|css|html)$/.test(url.pathname) || url.pathname.endsWith('/');
   if (networkFirst) {
     e.respondWith(
       fetch(e.request)
