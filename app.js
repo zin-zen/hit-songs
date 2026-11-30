@@ -7,6 +7,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 
+let scrub = null; // vị trí đang kéo trên thanh thời gian (0..1)
 const state = {
   beat: null,
   songs: [], updatedAt: null,
@@ -223,8 +224,9 @@ function frame() {
   requestAnimationFrame(frame);
   if ($('#lv').hidden || !state.song) return;
   const p = pos(), total = srcDur() * 1000;
-  $('#bar-fill').style.width = Math.min(100, (p / total) * 100) + '%';
-  $('#t-cur').textContent = fmtTime(p);
+  const shown = scrub !== null ? scrub * total : p;
+  $('#bar-fill').style.width = Math.min(100, (shown / total) * 100) + '%';
+  $('#t-cur').textContent = fmtTime(shown);
   if (mode() === 'ext' && clock.running && p > total + 4000) { clock.base = total; clock.running = false; updateChrome(); }
   if (!lines.length) {
     if (view !== 'lyrics') {
@@ -364,12 +366,22 @@ $('#lyrics').addEventListener('click', (e) => {
   if (mode() === 'ext') { clock.running = true; $('#start-box').hidden = true; } // nhạc đã phát sẵn ở app khác
   lastUserScroll = 0; curLine = -2; updateChrome();
 });
-$('#bar').addEventListener('click', (e) => {
+// Tua: chạm hoặc kéo trên thanh thời gian, thả tay thì nhảy tới đó
+const barRatio = (e) => { const r = $('#bar').getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+$('#bar').addEventListener('pointerdown', (e) => {
   if (!state.song) return;
-  const r = $('#bar').getBoundingClientRect();
-  setPos(((e.clientX - r.left) / r.width) * srcDur() * 1000);
-  curLine = -2;
+  scrub = barRatio(e);
+  try { $('#bar').setPointerCapture(e.pointerId); } catch {}
+  e.preventDefault();
 });
+$('#bar').addEventListener('pointermove', (e) => { if (scrub !== null) scrub = barRatio(e); });
+const endScrub = (e) => {
+  if (scrub === null) return;
+  const r = scrub; scrub = null;
+  if (e.type !== 'pointercancel') { setPos(r * srcDur() * 1000); curLine = -2; }
+};
+$('#bar').addEventListener('pointerup', endScrub);
+$('#bar').addEventListener('pointercancel', endScrub);
 
 $('#play').onclick = togglePlay;
 $('#mini-play').onclick = (e) => { e.stopPropagation(); togglePlay(); };

@@ -247,3 +247,7 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
 #lv.v-disc #disc, #lv.v-karaoke #disc { width: min(92vw, 55vh); height: min(92vw, 55vh); padding: 3.8%; margin-bottom: 3vh; }
 #disc i { width: 8.5%; height: 8.5%; }
 #disc i::after { width: 30%; height: 30%; }
+
+/* Vùng chạm lớn để tua dễ */
+#bar { height: 44px !important; touch-action: none; cursor: pointer; -webkit-user-select: none; user-select: none; }
+#bar-fill::after { width: 14px; height: 14px; margin-top: -7px; right: -7px; }
