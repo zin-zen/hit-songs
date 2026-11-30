@@ -8,6 +8,7 @@ const LS = {
 };
 
 const state = {
+  beat: null,
   songs: [], updatedAt: null,
   lib: LS.get('lib', []),                 // thư viện cá nhân (lưu cả bài tìm từ YouTube)
   lists: { today: [], online: [], local: [], lib: [] },
@@ -15,14 +16,16 @@ const state = {
 };
 const mode = () => LS.get('mode', 'yt');       // 'yt' = phát trong app (lời chuẩn), 'ext' = app nhạc ngoài
 const extApp = () => LS.get('app', 'spotify');
-const offsetMs = () => (state.song ? LS.get('off:' + state.song.id, 0) : 0); // chỉnh lệch lời riêng cho từng bài
+const offKey = () => (state.beat ? 'offk:' : 'off:') + state.song.id;
+const srcDur = () => (state.beat ? state.beat.duration : state.song.duration);
+const offsetMs = () => (state.song ? LS.get(offKey(), 0) : 0); // chỉnh lệch lời riêng cho từng bài
 
 function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), ms); }
 
 /* ---------- Đồng hồ vị trí phát ---------- */
 let clock = { base: 0, startedAt: 0, running: false }; // chế độ app ngoài
-let yt = null, ytPending = null;                      // chế độ YouTube
+let yt = null, ytPending = null, ytStart = 0;                      // chế độ YouTube
 
 function isPlaying() {
   if (mode() === 'yt') { try { return yt && yt.getPlayerState() === 1; } catch { return false; } }
@@ -34,7 +37,7 @@ function pos() {
       if (!yt) return 0;
       // đang chiếu quảng cáo: độ dài video khác hẳn độ dài bài -> chưa chạy lời
       const d = yt.getDuration();
-      if (d > 0 && state.song && Math.abs(d - state.song.duration) > 8) return 0;
+      if (d > 0 && state.song && Math.abs(d - srcDur()) > 8) return 0;
       return (yt.getCurrentTime() || 0) * 1000;
     } catch { return 0; }
   }
@@ -79,9 +82,9 @@ $('#start').onclick = () => { startExt(); updateChrome(); };
 $('#reopen').onclick = () => { if (state.song && mode() === 'ext') openExternal(state.song); else toast('Nút này dùng cho chế độ app nhạc ngoài'); };
 
 /* ---------- Trình phát YouTube (chế độ trong app) ---------- */
-function ensureYT(videoId) {
-  ytPending = videoId;
-  if (yt && yt.loadVideoById) { yt.loadVideoById(videoId); ytPending = null; return; }
+function ensureYT(videoId, start = 0) {
+  ytPending = videoId; ytStart = start;
+  if (yt && yt.loadVideoById) { yt.loadVideoById({ videoId, startSeconds: start }); ytPending = null; return; }
   if (document.getElementById('yt-api')) return;
   const s = document.createElement('script');
   s.id = 'yt-api'; s.src = 'https://www.youtube.com/iframe_api';
@@ -90,7 +93,7 @@ function ensureYT(videoId) {
     yt = new YT.Player('player', {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
       events: {
-        onReady: () => { if (ytPending) { yt.loadVideoById(ytPending); ytPending = null; } },
+        onReady: () => { if (ytPending) { yt.loadVideoById({ videoId: ytPending, startSeconds: ytStart }); ytPending = null; } },
         onStateChange: (e) => { if (e.data === 0) playIndex(nextIndex(1)); updateChrome(); },
       },
     });
@@ -109,7 +112,7 @@ function playIndex(i) {
   if (!list.length) return;
   i = ((i % list.length) + list.length) % list.length;
   const song = list[i];
-  state.idx = i; state.song = song;
+  state.idx = i; state.song = song; state.beat = null;
   const d = splitTitle(song);
   $('#lv-cover').src = $('#mini-cover').src = song.thumb;
   $('#disc-img').src = LS.get('disc-photo', '') || song.thumb;
@@ -123,7 +126,7 @@ function playIndex(i) {
   if (mode() === 'yt') {
     if (clock.running) clock.running = false;
     $('#yt-wrap').hidden = false; $('#start-box').hidden = true;
-    ensureYT(song.id);
+    if (view === 'karaoke') useBeat(song, 0); else ensureYT(song.id);
   } else {
     try { yt && yt.pauseVideo(); } catch {}
     $('#yt-wrap').hidden = true;
@@ -218,7 +221,7 @@ async function loadLyrics(song) {
 function frame() {
   requestAnimationFrame(frame);
   if ($('#lv').hidden || !state.song) return;
-  const p = pos(), total = state.song.duration * 1000;
+  const p = pos(), total = srcDur() * 1000;
   $('#bar-fill').style.width = Math.min(100, (p / total) * 100) + '%';
   $('#t-cur').textContent = fmtTime(p);
   if (mode() === 'ext' && clock.running && p > total + 4000) { clock.base = total; clock.running = false; updateChrome(); }
@@ -245,6 +248,54 @@ function frame() {
 
 /* ---------- Chế độ xem: Lời / Đĩa / Karaoke ---------- */
 let view = LS.get('view', 'lyrics');
+const BEAT_RE = /karaoke|instrumental|beat|off\s*vocal|backing|inst\b/i;
+async function findBeat(song) {
+  const cached = LS.get('beat:' + song.id);
+  if (cached) return cached;
+  const key = window.YT_KEY; if (!key) throw new Error('nokey');
+  const { artist, name } = splitTitle(song);
+  const q = `${name} ${firstArtist(artist)} karaoke instrumental`;
+  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 10, q, key }));
+  const sj = await sr.json(); if (!sr.ok) throw new Error((sj.error && sj.error.message) || sr.status);
+  const ids = (sj.items || []).map((x) => x.id.videoId).filter(Boolean);
+  if (!ids.length) return null;
+  const vr = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,contentDetails', id: ids.join(','), key }));
+  const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
+  const tol = Math.max(40, song.duration * 0.25);
+  const nn = normalize(name);
+  const c = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }))
+    .filter((v) => BEAT_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
+    .map((v) => ({ ...v, score: (normalize(v.title).includes(nn) ? 0 : 1000) + Math.abs(v.duration - song.duration) }))
+    .sort((x, y) => x.score - y.score);
+  if (!c.length) return null;
+  const b = { id: c[0].id, duration: c[0].duration };
+  LS.set('beat:' + song.id, b);
+  return b;
+}
+async function useBeat(song, start) {
+  if (mode() !== 'yt') { toast('Karaoke beat chỉ dùng khi phát trong app'); return; }
+  toast('Đang tìm bản beat...', 8000);
+  let b = null, err = '';
+  try { b = await findBeat(song); } catch (e) { err = String(e.message || e); }
+  if (state.song !== song || view !== 'karaoke') return;
+  if (b) {
+    state.beat = b; ensureYT(b.id, start || 0);
+    $('#t-all').textContent = fmtTime(b.duration * 1000);
+    toast('Đang phát bản beat');
+  } else {
+    state.beat = null; try { yt && yt.pauseVideo(); } catch {}
+    toast(err === 'nokey' ? 'Cần khóa tìm kiếm YouTube (config.js) để tìm bản beat' : /quota/i.test(err) ? 'Hôm nay hết lượt tìm YouTube' : 'Không tìm thấy bản beat của bài này', 5000);
+  }
+  showOffset(); curLine = -2; updateChrome();
+}
+function leaveBeat() {
+  if (!state.beat || !state.song) return;
+  const t = Math.max(0, pos() / 1000);
+  state.beat = null;
+  $('#t-all').textContent = fmtTime(state.song.duration * 1000);
+  if (mode() === 'yt') ensureYT(state.song.id, t);
+  showOffset(); curLine = -2;
+}
 function applyView() {
   const lv = $('#lv');
   lv.classList.remove('v-lyrics', 'v-disc', 'v-karaoke');
@@ -252,7 +303,12 @@ function applyView() {
   document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   curLine = -2;
 }
-document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => { view = b.dataset.v; LS.set('view', view); applyView(); }));
+document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => {
+  const prev = view; view = b.dataset.v; LS.set('view', view); applyView();
+  if (!state.song) return;
+  if (view === 'karaoke' && prev !== 'karaoke') useBeat(state.song, Math.max(0, pos() / 1000));
+  else if (view !== 'karaoke' && prev === 'karaoke') leaveBeat();
+}));
 function discSrc() { return LS.get('disc-photo', '') || (state.song ? state.song.thumb : ''); }
 function refreshDisc() { $('#disc-img').src = discSrc(); }
 $('#disc-file').onchange = (e) => {
@@ -290,7 +346,7 @@ $('#lyrics').addEventListener('click', (e) => {
 $('#bar').addEventListener('click', (e) => {
   if (!state.song) return;
   const r = $('#bar').getBoundingClientRect();
-  setPos(((e.clientX - r.left) / r.width) * state.song.duration * 1000);
+  setPos(((e.clientX - r.left) / r.width) * srcDur() * 1000);
   curLine = -2;
 });
 
@@ -303,7 +359,9 @@ $('#prev').onclick = () => {
 };
 $('#shuffle').onclick = () => { state.shuffle = !state.shuffle; $('#shuffle').classList.toggle('on', state.shuffle); toast(state.shuffle ? 'Bật phát ngẫu nhiên' : 'Tắt phát ngẫu nhiên'); };
 function showOffset() { const v = offsetMs() / 1000; $('#off-val').textContent = (v > 0 ? '+' : '') + String(v).replace('.', ',') + 's'; }
-function bumpOffset(d) { if (!state.song) return; LS.set('off:' + state.song.id, offsetMs() + d); showOffset(); curLine = -2; }
+function bumpOffset(d) { if (!state.song) return; LS.set(offKey(), offsetMs() + d); showOffset(); curLine = -2; }
+$('#off-minus2').onclick = () => bumpOffset(-2000);
+$('#off-plus2').onclick = () => bumpOffset(2000);
 $('#off-minus').onclick = () => bumpOffset(-500);
 $('#off-plus').onclick = () => bumpOffset(500);
 $('#mode-btn').onclick = () => {
