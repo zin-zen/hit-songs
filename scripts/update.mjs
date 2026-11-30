@@ -19,6 +19,9 @@ const SEARCH_QUERIES = ['official music video', 'official audio'];
 const FIRST_YEAR = 2010; // quét các bài hit từ năm này đến nay
 const GENRES = ['pop', 'rock', 'hip hop', 'r&b', 'country', 'dance', 'indie', 'acoustic'];
 const OUT = 'data/songs.json';
+const VN_MIN_LIKES = 100_000; // nhạc Việt: chỉ cần từ 100 nghìn like
+const WISH = 'data/wishlist.json';   // mảng chuỗi "Ca sĩ - Tên bài": luôn đưa vào danh sách, không cần đủ like
+const ARTISTS = 'data/artists.json'; // mảng tên ca sĩ yêu thích: lấy các bài mới ra của họ
 const BLOCK = 'data/blocklist.json'; // mảng id video muốn loại bỏ (tuỳ chọn)
 const API = 'https://www.googleapis.com/youtube/v3';
 
@@ -64,6 +67,19 @@ export function isEligible(v, now = Date.now()) {
   if (lang) return lang.startsWith('en');
   // Không khai báo ngôn ngữ: loại tiêu đề/kênh có chữ không phải Latin
   return !NON_LATIN.test(`${s.title} ${s.channelTitle}`);
+}
+
+const VN_CHARS = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+
+export function isEligibleVN(v, inVnSet = false) {
+  if (Number(v.statistics?.likeCount || 0) < VN_MIN_LIKES) return false;
+  const sec = parseDuration(v.contentDetails?.duration);
+  if (sec < MIN_SEC || sec > MAX_SEC) return false;
+  const s = v.snippet || {};
+  const lang = (s.defaultAudioLanguage || s.defaultLanguage || '').toLowerCase();
+  if (lang) return lang.startsWith('vi');
+  const text = `${s.title} ${s.channelTitle}`;
+  return !NON_LATIN.test(text) && (VN_CHARS.test(text) || inVnSet);
 }
 
 function toSong(v, prev) {
@@ -121,6 +137,8 @@ async function chartTracks() {
 
 async function collectCandidateIds(known = []) {
   const ids = new Set();
+  const hot = new Set(); // bài đang hot tuần này (bảng xếp hạng)
+  const vn = new Set();  // ứng viên nhạc Việt
   // 1) Bảng xếp hạng âm nhạc phổ biến theo từng quốc gia nói tiếng Anh
   for (const regionCode of CHART_REGIONS) {
     let pageToken;
@@ -134,7 +152,7 @@ async function collectCandidateIds(known = []) {
           maxResults: 50,
           ...(pageToken ? { pageToken } : {}),
         });
-        data.items.forEach((x) => ids.add(x.id));
+        data.items.forEach((x) => { ids.add(x.id); hot.add(x.id); });
         pageToken = data.nextPageToken;
         if (!pageToken) break;
       } catch (e) {
@@ -180,7 +198,6 @@ async function collectCandidateIds(known = []) {
     }
   }
   // 2c) Bài hot theo Deezer/Apple Music mà thư viện chưa có -> tra video chính thức trên YouTube
-  const have = known.map((k) => norm(k.title + ' ' + k.artist));
   const seen = new Set();
   let lookups = 0;
   for (const t of await chartTracks()) {
@@ -189,14 +206,40 @@ async function collectCandidateIds(known = []) {
     if (!key || !t.artist || seen.has(key + norm(t.artist))) continue;
     seen.add(key + norm(t.artist));
     const a = norm(t.artist).split(' ')[0];
-    if (have.some((h) => h.includes(key) && h.includes(a))) continue;
+    const known1 = known.find((k) => { const h = norm(k.title + ' ' + k.artist); return h.includes(key) && h.includes(a); });
+    if (known1) { hot.add(known1.id); continue; }
     lookups++;
-    (await searchIds({ q: `${t.artist} ${t.name} official`, order: 'relevance', maxResults: 3 })).forEach((id) => ids.add(id));
+    const found = await searchIds({ q: `${t.artist} ${t.name} official`, order: 'relevance', maxResults: 3 });
+    found.forEach((id) => ids.add(id));
+    if (found[0]) hot.add(found[0]);
   }
   console.log(`Tra thêm ${lookups} bài từ bảng xếp hạng Deezer/Apple.`);
+  // 2d) Nhạc Việt: bảng xếp hạng VN + các bài Việt nhiều lượt xem nhất từ đầu năm
+  for (let page = 0, pageToken; page < 2; page++) {
+    try {
+      const data = await api('videos', { part: 'id', chart: 'mostPopular', videoCategoryId: '10', regionCode: 'VN', maxResults: 50, ...(pageToken ? { pageToken } : {}) });
+      data.items.forEach((x) => { ids.add(x.id); vn.add(x.id); hot.add(x.id); });
+      pageToken = data.nextPageToken;
+      if (!pageToken) break;
+    } catch (e) { console.warn('Chart VN lỗi:', e.message); break; }
+  }
+  const yearStart = `${thisYear}-01-01T00:00:00Z`;
+  for (const q of ['nhạc việt official mv', 'official music video vietnam', 'lyrics video nhạc trẻ']) {
+    (await searchIds({ q, regionCode: 'VN', relevanceLanguage: 'vi', publishedAfter: yearStart })).forEach((id) => { ids.add(id); vn.add(id); });
+  }
   // 3) Theo thể loại (mọi thời đại)
   for (const g of GENRES) (await searchIds({ q: `${g} official music video`, regionCode: 'US' })).forEach((id) => ids.add(id));
-  return ids;
+  return { ids, hot, vn };
+}
+
+async function searchOne(params) {
+  try {
+    const data = await api('search', { part: 'id', type: 'video', videoCategoryId: '10', ...params });
+    return data.items.map((x) => x.id && x.id.videoId).filter(Boolean);
+  } catch (e) {
+    console.warn('Search lỗi:', e.message);
+    return [];
+  }
 }
 
 async function main() {
@@ -204,13 +247,30 @@ async function main() {
   const block = new Set(await readJson(BLOCK, []));
   const prevById = new Map((lib.songs || []).map((s) => [s.id, s]));
 
-  const ids = await collectCandidateIds(lib.songs || []);
+  const { ids, hot, vn } = await collectCandidateIds(lib.songs || []);
+  (lib.songs || []).filter((x) => x.vn).forEach((x) => vn.add(x.id));
   prevById.forEach((_, id) => ids.add(id)); // làm mới số liệu của bài đã có
+  // Bài/ca sĩ người dùng yêu thích
+  const wish = await readJson(WISH, []);
+  const artists = await readJson(ARTISTS, []);
+  const pinIds = new Set((lib.songs || []).filter((x) => x.pin).map((x) => x.id));
+  const mineIds = new Set((lib.songs || []).filter((x) => x.mine).map((x) => x.id));
+  for (const w of wish.slice(0, 30)) {
+    const [id] = await searchOne({ q: `${w} official`, maxResults: 1 });
+    if (id) { pinIds.add(id); ids.add(id); } else console.warn('Không tìm thấy:', w);
+  }
+  const since180 = new Date(Date.now() - 180 * 864e5).toISOString();
+  for (const a of artists.slice(0, 20)) {
+    (await searchOne({ q: a, order: 'date', maxResults: 10, publishedAfter: since180 })).forEach((id) => { mineIds.add(id); ids.add(id); });
+  }
   block.forEach((id) => ids.delete(id));
   console.log(`Kiểm tra ${ids.size} video...`);
 
   const videos = await fetchVideos([...ids]);
-  const songs = videos.filter(isEligible).map((v) => toSong(v, prevById.get(v.id)));
+  const okLen = (v) => { const d = parseDuration(v.contentDetails?.duration); return d >= 60 && d <= 900; };
+  const songs = videos
+    .filter((v) => pinIds.has(v.id) ? okLen(v) : mineIds.has(v.id) ? okLen(v) && Number(v.statistics?.likeCount || 0) >= 1000 : vn.has(v.id) && isEligibleVN(v, true) ? true : isEligible(v))
+    .map((v) => ({ ...toSong(v, prevById.get(v.id)), ...(hot.has(v.id) ? { hot: true } : {}), ...(vn.has(v.id) && isEligibleVN(v, true) ? { vn: true } : {}), ...(pinIds.has(v.id) ? { pin: true } : {}), ...(mineIds.has(v.id) ? { mine: true } : {}) }));
   songs.sort((a, b) => b.likes - a.likes);
 
   const added = songs.filter((s) => !prevById.has(s.id)).length;
