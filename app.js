@@ -141,9 +141,15 @@ function playIndex(i) {
   render();
 }
 
+function applyLvBg(song) {
+  // nền màn hình phát: ưu tiên ảnh gia đình trên đĩa, nếu chưa chọn thì dùng bìa bài hát
+  const photo = LS.get('disc-photo', '');
+  const src = photo || (song || state.song || {}).thumb || '';
+  $('#lv').style.setProperty('--cover', src ? `url("${src.replace(/"/g, '')}")` : 'none');
+}
 function setAccent(song) {
   const lv = $('#lv');
-  lv.style.setProperty('--cover', `url("${song.thumb.replace(/"/g, '')}")`);
+  applyLvBg(song);
   lv.style.setProperty('--acc', '#1ed760');
   try {
     const img = new Image();
@@ -330,7 +336,7 @@ document.querySelectorAll('#views button').forEach((b) => (b.onclick = () => {
   else if (view !== 'karaoke' && prev === 'karaoke') leaveBeat();
 }));
 function discSrc() { return LS.get('disc-photo', '') || (state.song ? state.song.thumb : ''); }
-function refreshDisc() { $('#disc-img').src = discSrc(); }
+function refreshDisc() { $('#disc-img').src = discSrc(); applyLvBg(); }
 $('#disc-file').onchange = (e) => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   const img = new Image(), url = URL.createObjectURL(f);
