@@ -233,3 +233,10 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 #sheet .disc-btns, #sheet .k-btns { position: static; display: flex !important; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; }
 #sheet button, #sheet .pick { font-size: 12.5px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
 #sheet #offset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+/* ===== Đĩa kính mờ, quay chậm ===== */
+#disc { animation-duration: 32s; background: repeating-radial-gradient(circle at center, rgba(255,255,255,.07) 0 1px, rgba(255,255,255,.02) 1px 5px), rgba(255,255,255,.12); -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); border: 1px solid rgba(255,255,255,.24); box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 40px rgba(255,255,255,.08); }
+#lv.v-disc #disc { box-shadow: 0 24px 70px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.35), inset 0 0 40px rgba(255,255,255,.08); }
+#disc img { box-shadow: 0 0 0 1px rgba(255,255,255,.28), 0 4px 18px rgba(0,0,0,.35); }
+#disc i { width: 13%; height: 13%; background: rgba(255,255,255,.2); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); border: 1px solid rgba(255,255,255,.5); box-shadow: 0 2px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6); }
+#disc i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 26%; height: 26%; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(10,12,18,.85); box-shadow: 0 0 0 1px rgba(255,255,255,.35); }
