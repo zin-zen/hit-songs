@@ -71,6 +71,7 @@
       <img id="lv-cover" alt="">
       <div class="meta"><b id="lv-title"></b><span id="lv-artist"></span></div>
       <button id="mode-btn" aria-label="Đổi cách phát"></button>
+      <button id="more-btn" aria-label="Thêm"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg></button>
     </div>
     <div id="yt-wrap" hidden><div id="player"></div></div>
     <div id="start-box" hidden>
@@ -85,19 +86,30 @@
     <div id="disc-pane">
       <div id="disc"><img id="disc-img" alt=""><i></i></div>
       <p id="disc-line"></p>
-      <div class="disc-btns">
-        <label class="pick">Đổi ảnh đĩa<input id="disc-file" type="file" accept="image/*" hidden></label>
-        <button id="disc-reset">Dùng ảnh bài hát</button>
-      </div>
     </div>
     <div id="kara">
       <p id="k-prev"></p>
       <p id="k-cur"><span></span></p>
       <p id="k-next"></p>
       <p id="k-next2"></p>
-      <div class="k-btns"><button id="k-sync">Căn lời: bấm khi bắt đầu hát câu đầu</button><button id="k-beat">Bản beat khác</button></div>
     </div>
     <div id="lyrics"></div>
+    <div id="sheet-bg" hidden></div>
+    <div id="sheet" hidden>
+      <div class="sh-row sh-disc"><span>Ảnh đĩa</span><div class="disc-btns">
+        <label class="pick">Đổi ảnh đĩa<input id="disc-file" type="file" accept="image/*" hidden></label>
+        <button id="disc-reset">Dùng ảnh bài hát</button>
+      </div></div>
+      <div class="sh-row sh-kara"><span>Karaoke</span><div class="k-btns"><button id="k-sync">Căn lời: bấm khi bắt đầu hát câu đầu</button><button id="k-beat">Bản beat khác</button></div></div>
+      <div class="sh-row"><span>Lời lệch?</span><div id="offset">
+        
+        <button id="off-minus2">−2s</button>
+        <button id="off-minus">−0,5s</button>
+        <span id="off-val">0s</span>
+        <button id="off-plus">+0,5s</button>
+        <button id="off-plus2">+2s</button>
+      </div></div>
+    </div>
     <div id="lv-bottom">
       <div id="bar"><i id="bar-fill"></i></div>
       <div class="times"><span id="t-cur">0:00</span><span id="t-all">0:00</span></div>
@@ -107,14 +119,6 @@
         <button id="play" aria-label="Phát/Tạm dừng"><svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
         <button id="next" aria-label="Bài tiếp"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5.9v12.2a.8.8 0 0 0 1.25.66l8.35-6.1a.8.8 0 0 0 0-1.32L5.25 5.24A.8.8 0 0 0 4 5.9z"/></svg></button>
         <button id="reopen" aria-label="Mở lại app nhạc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg></button>
-      </div>
-      <div id="offset">
-        Lời lệch?
-        <button id="off-minus2">−2s</button>
-        <button id="off-minus">−0,5s</button>
-        <span id="off-val">0s</span>
-        <button id="off-plus">+0,5s</button>
-        <button id="off-plus2">+2s</button>
       </div>
     </div>
   </section>

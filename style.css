@@ -188,3 +188,48 @@ h2.sec { margin: 22px 20px 8px; font-size: 22px; font-weight: 700; letter-spacin
 .k-btns { display: none; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 16px; }
 #lv.v-karaoke .k-btns { display: flex; }
 #k-beat, #k-sync { display: inline-block !important; margin: 0; font-size: 12.5px; padding: 8px 14px; border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+
+/* ===== Bản tối giản: gọn, trong suốt, không rối mắt ===== */
+#lv-cover, #mode-btn { display: none !important; }
+.lv-top { padding: 8px 14px 2px; gap: 10px; }
+.lv-top .meta { flex: 1; min-width: 0; text-align: center; }
+.lv-top .meta b { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-top .meta span { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#lv-close, #more-btn { width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); }
+#more-btn svg { width: 22px; height: 22px; fill: currentColor; }
+#views { padding: 6px 14px 8px; gap: 4px; }
+#views button { font-size: 12.5px; font-weight: 600; padding: 6px 14px; background: transparent; color: rgba(255,255,255,.6); }
+#views button.on { background: rgba(255,255,255,.18); color: #fff; }
+
+#lv.v-disc #disc-pane, #lv.v-karaoke #disc-pane { padding: 0; align-items: center; justify-content: center; }
+#lv.v-disc #disc, #lv.v-karaoke #disc { flex: none; width: min(90vw, 52vh); height: min(90vw, 52vh); max-height: none; aspect-ratio: 1; padding: 6%; }
+#lv.v-karaoke #disc { opacity: .5; }
+#lv.v-karaoke #kara { top: 50%; transform: translateY(-50%); padding: 0 26px; }
+#lv.v-karaoke #k-cur { font-size: clamp(24px, 6.8vw, 34px); margin-bottom: 14px; }
+#lv.v-karaoke #k-next { font-size: 18px; }
+
+/* thanh phát: trong suốt, nét mảnh */
+#lv-bottom, #lv.v-disc #lv-bottom, #lv.v-karaoke #lv-bottom { margin: 0 22px calc(12px + var(--sab)); padding: 0; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
+#bar { height: 20px; }
+#bar-fill { height: 3px; border-radius: 3px; background: rgba(255,255,255,.92); }
+#bar::after { height: 3px; background: rgba(255,255,255,.22); }
+#bar-fill::after { width: 11px; height: 11px; margin-top: -5.5px; right: -5px; box-shadow: none; }
+.times { font-size: 11.5px; color: rgba(255,255,255,.55); margin-top: 0; }
+#controls { margin: 2px 0 4px; }
+#controls button, #controls #prev, #controls #next, #controls #shuffle, #controls #reopen { background: none !important; width: 54px; height: 54px; color: rgba(255,255,255,.9); }
+#controls #shuffle, #controls #reopen { width: 44px; height: 44px; color: rgba(255,255,255,.5); }
+#controls #shuffle.on { color: #fff; }
+#lv #play { width: 68px; height: 68px; background: rgba(255,255,255,.16) !important; color: #fff; border: 1px solid rgba(255,255,255,.3); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: none; }
+#lv #play svg { width: 30px; height: 30px; }
+
+/* bảng chức năng phụ */
+#sheet-bg { position: fixed; inset: 0; z-index: 19; }
+#sheet { position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--sab)); z-index: 20; padding: 14px 16px; border-radius: 26px; background: rgba(22,24,32,.78); -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5); border: 1px solid rgba(255,255,255,.14); display: flex; flex-direction: column; gap: 12px; }
+#sheet[hidden], #sheet-bg[hidden] { display: none; }
+.sh-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: rgba(255,255,255,.65); }
+.sh-row > span:first-child { min-width: 64px; }
+.sh-disc, .sh-kara { display: none; }
+#lv.v-disc .sh-disc, #lv.v-karaoke .sh-disc, #lv.v-karaoke .sh-kara { display: flex; }
+#sheet .disc-btns, #sheet .k-btns { position: static; display: flex !important; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; }
+#sheet button, #sheet .pick { font-size: 12.5px; padding: 7px 12px; border-radius: 999px; background: rgba(255,255,255,.14); color: #fff; }
+#sheet #offset { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

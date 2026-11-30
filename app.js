@@ -346,9 +346,12 @@ $('#disc-reset').onclick = () => { LS.set('disc-photo', ''); refreshDisc(); };
 let wakeLock = null;
 async function wake() { try { if ('wakeLock' in navigator && !$('#lv').hidden && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
 function openLyrics() { applyView(); $('#lv').hidden = false; wake(); }
-function closeLyrics() { $('#lv').hidden = true; try { wakeLock && wakeLock.release(); } catch {} }
+function closeLyrics() { try { toggleSheet(false); } catch {} $('#lv').hidden = true; try { wakeLock && wakeLock.release(); } catch {} }
 document.addEventListener('visibilitychange', wake);
 $('#lv-close').onclick = closeLyrics;
+const toggleSheet = (on) => { $('#sheet').hidden = $('#sheet-bg').hidden = !on; };
+$('#more-btn').onclick = () => toggleSheet($('#sheet').hidden);
+$('#sheet-bg').onclick = () => toggleSheet(false);
 $('#mini').onclick = (e) => { if (e.target.id !== 'mini-play') openLyrics(); };
 ['touchstart', 'wheel', 'pointerdown'].forEach((ev) => $('#lyrics').addEventListener(ev, () => (lastUserScroll = performance.now()), { passive: true }));
 
