@@ -11,7 +11,7 @@ const state = {
   beat: null,
   songs: [], updatedAt: null,
   lib: LS.get('lib', []),                 // thư viện cá nhân (lưu cả bài tìm từ YouTube)
-  lists: { today: [], online: [], local: [], lib: [] },
+  lists: { today: [], online: [], local: [], lib: [], hist: [] },
   queue: [], idx: -1, song: null, shuffle: false,
 };
 const mode = () => LS.get('mode', 'yt');       // 'yt' = phát trong app (lời chuẩn), 'ext' = app nhạc ngoài
@@ -113,6 +113,7 @@ function playIndex(i) {
   i = ((i % list.length) + list.length) % list.length;
   const song = list[i];
   state.idx = i; state.song = song; state.beat = null;
+  try { addHist(song); renderLib(); } catch {}
   const d = splitTitle(song);
   $('#lv-cover').src = $('#mini-cover').src = song.thumb;
   $('#disc-img').src = LS.get('disc-photo', '') || song.thumb;
@@ -446,11 +447,20 @@ function renderToday() {
     ? `Danh sách cập nhật ${new Date(state.updatedAt).toLocaleDateString('vi-VN')} · ${state.songs.length} bài trong kho`
     : 'Chưa có dữ liệu. Vào GitHub → Actions → Run workflow để tạo danh sách lần đầu.';
 }
+function addHist(song) {
+  const h = (LS.get('hist', []) || []).filter((s) => s.id !== song.id);
+  h.unshift(slim(song));
+  LS.set('hist', h.slice(0, 50));
+}
 function renderLib() {
   state.lists.lib = state.lib.slice().reverse();
-  fill('lib', '#list-lib');
-  $('#lib-empty').hidden = state.lib.length > 0;
+  state.lists.hist = (LS.get('hist', []) || []).slice(0, 30);
+  fill('lib', '#list-lib'); fill('hist', '#list-hist');
+  $('#h-hist').hidden = !state.lists.hist.length;
+  $('#h-lib').hidden = !state.lib.length || !state.lists.hist.length;
+  $('#lib-empty').hidden = state.lib.length > 0 || state.lists.hist.length > 0;
 }
+$('#hist-clear').onclick = () => { LS.set('hist', []); renderLib(); toast('Đã xóa lịch sử nghe', 1500); };
 function render() {
   renderToday(); renderLib();
   fill('local', '#list-local'); fill('online', '#list-online');
@@ -464,7 +474,7 @@ function openRow(id, l) {
   playIndex(i);
 }
 function toggleLib(id) {
-  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.songs);
+  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.hist, state.songs);
   if (inLib(id)) { state.lib = state.lib.filter((s) => s.id !== id); toast('Đã bỏ khỏi thư viện', 1500); }
   else { const s = all.find((x) => x.id === id); if (!s) return; state.lib.push(slim(s)); toast('Đã thêm vào thư viện', 1500); }
   LS.set('lib', state.lib);
