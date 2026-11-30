@@ -326,3 +326,89 @@ h2.sec .link { float: right; margin-top: 6px; font-size: 14px; font-weight: 500;
 #mini img { border-radius: 50%; width: 40px; height: 40px; }
 #lv-bg { filter: blur(70px) saturate(1.6) brightness(.6); }
 #lv.v-disc #disc, #lv.v-karaoke #disc, #lv.tv #disc { box-shadow: 0 30px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.14), 0 0 70px rgba(255,255,255,.07); }
+
+/* ===== v29: Trình phát kiểu Apple Music (màn dọc) ===== */
+@keyframes drift { from { transform: scale(1.25) translate(-4%, -3%) rotate(0deg); } to { transform: scale(1.55) translate(4%, 3%) rotate(10deg); } }
+#views button svg { display: none; }
+@media (orientation: portrait) {
+  #lv-bg { filter: blur(46px) saturate(2.1) brightness(.8); animation: drift 24s ease-in-out infinite alternate; }
+  #lv::after { background: linear-gradient(180deg, rgba(0,0,0,.04) 0%, rgba(0,0,0,.16) 45%, rgba(0,0,0,.6) 100%); }
+  #lv:not(.tv) .lv-top { position: static; }
+  #lv-close { position: absolute; top: calc(var(--sat) + 2px); left: 50%; margin-left: -48px; width: 96px; height: 30px; border-radius: 15px; background: none !important; z-index: 6; }
+  #lv-close svg { display: none !important; }
+  #lv-close::after { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.45); }
+  /* thứ tự: dạng đĩa = đĩa → tên bài → thanh phát → nút → tab; dạng lời = tên nhỏ → lời → ... */
+  #lv:not(.tv) .lv-top { order: 2; padding: 16px 28px 0; gap: 14px; }
+  #lv:not(.tv) #disc-pane { order: 1; }
+  #lv:not(.tv) #lyrics { order: 2; }
+  #lv:not(.tv) #start-box { order: 3; }
+  #lv:not(.tv) #lv-bottom { order: 4; margin: 4px 28px 0; }
+  #lv:not(.tv) #views { order: 5; }
+  #lv .lv-top .meta { text-align: left; }
+  #lv .lv-top .meta b { font-size: 23px; font-weight: 700; letter-spacing: -.2px; }
+  #lv .lv-top .meta span { font-size: 19px; color: rgba(255,255,255,.62); margin-top: 2px; }
+  #lv #more-btn { width: 36px; height: 36px; background: rgba(255,255,255,.18); }
+  #lv:not(.v-disc):not(.v-karaoke) .lv-top { order: 1; padding-top: 40px; padding-bottom: 6px; }
+  #lv:not(.v-disc):not(.v-karaoke) #lv-cover { display: block !important; width: 54px; height: 54px; border-radius: 10px; flex: none; }
+  #lv:not(.v-disc):not(.v-karaoke) .lv-top .meta b { font-size: 17px; }
+  #lv:not(.v-disc):not(.v-karaoke) .lv-top .meta span { font-size: 15px; margin-top: 0; }
+  /* lời bài hát */
+  #lyrics { padding: 6vh 28px 32vh; }
+  #lyrics p { font-size: 30px; line-height: 1.22; font-weight: 800; letter-spacing: -.3px; color: rgba(255,255,255,.36); margin-bottom: 22px; }
+  #lyrics p.past { color: rgba(255,255,255,.36); }
+  #lyrics p.cur { color: #fff; transform: none; text-shadow: none; }
+  /* đĩa to, co lại khi tạm dừng như bìa nhạc của Apple */
+  #lv.v-disc #disc, #lv.v-karaoke #disc { width: min(86vw, 46vh); height: min(86vw, 46vh); padding: 8%; background: repeating-radial-gradient(circle at 50% 50%, #0f0f12 0 1.5px, #1f1f24 1.5px 3px); box-shadow: 0 0 0 1px rgba(255,255,255,.16); }
+  #lv.v-disc #disc-pane { scale: .86; transition: scale .6s cubic-bezier(.2, .9, .3, 1.15); }
+  #lv.v-disc.playing #disc-pane { scale: 1; }
+  #lv.v-karaoke #kara { top: 31%; }
+  #lv.v-disc #disc-pane { filter: drop-shadow(0 30px 34px rgba(0,0,0,.45)); }
+  #disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: conic-gradient(from 25deg, rgba(255,255,255,0) 0, rgba(255,255,255,.2) 7%, rgba(255,255,255,0) 20%, rgba(255,255,255,0) 50%, rgba(255,255,255,.14) 57%, rgba(255,255,255,0) 70%); }
+  /* thanh phát + nút */
+  #bar { height: 24px; }
+  #bar-fill, #bar::after { height: 5px; border-radius: 3px; }
+  #bar-fill::after { display: none; }
+  .times { font-size: 12px; font-weight: 600; }
+  #controls { margin: 4px 0 0; }
+  #controls #prev, #controls #next { background: none !important; width: 68px; height: 68px; }
+  #controls #prev svg, #controls #next svg { width: 42px; height: 42px; }
+  #lv #play { background: none !important; border: 0 !important; box-shadow: none; color: #fff; width: 92px; height: 92px; }
+  #lv #play svg { width: 64px; height: 64px; }
+  #controls #shuffle, #controls #reopen { width: 40px; height: 40px; color: rgba(255,255,255,.5); }
+  /* thanh chọn kiểu xem ở đáy */
+  #views { justify-content: center; gap: 10px; padding: 4px 22px calc(12px + var(--sab)); }
+  #views button { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 84px; padding: 8px 12px 7px; border-radius: 18px; font-size: 11px; font-weight: 600; background: none; color: rgba(255,255,255,.55); }
+  #views button svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #views button.on { background: rgba(255,255,255,.2); color: #fff; }
+}
+
+/* ===== v29: Tìm kiếm kiểu Apple ===== */
+#s-row { display: flex; gap: 10px; align-items: center; padding: 6px 16px 4px; position: sticky; top: 0; z-index: 4; }
+#sform.searchbar { flex: 1; position: relative; padding: 0; }
+#sform .sico { position: absolute; left: 15px; top: 50%; width: 19px; height: 19px; margin-top: -9.5px; fill: var(--dim); pointer-events: none; }
+#q { height: 46px; padding: 0 16px 0 44px; border-radius: 999px; font-size: 17px; background: var(--card); border: .5px solid var(--line); box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+#q-x { flex: none; width: 46px; height: 46px; padding: 0; border-radius: 50%; background: var(--card); border: .5px solid var(--line); display: grid; place-items: center; box-shadow: 0 4px 16px rgba(0,0,0,.08); }
+#q-x svg { width: 20px; height: 20px; }
+#s-scope { margin: 10px 16px 4px; border-radius: 999px; padding: 3px; }
+#s-scope button { border-radius: 999px; padding: 9px 0; }
+#s-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 16px 0; }
+#s-tiles[hidden], #s-recent[hidden], #s-sug[hidden], #cat-head[hidden] { display: none; }
+.tile { position: relative; overflow: hidden; aspect-ratio: 16 / 10; border-radius: 18px; padding: 0; text-align: left; color: #fff; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+.tile b { position: absolute; left: 14px; bottom: 12px; font-size: 18px; font-weight: 700; letter-spacing: -.2px; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+.tile i { position: absolute; right: 8px; top: 8px; font-style: normal; font-size: 46px; transform: rotate(14deg); filter: drop-shadow(0 6px 8px rgba(0,0,0,.35)); }
+.tile:active { transform: scale(.97); }
+#s-recent h2.sec { margin-top: 18px; }
+.sg { display: flex; align-items: center; gap: 12px; padding: 13px 16px; font-size: 16px; position: relative; }
+.sg + .sg::before { content: ""; position: absolute; top: 0; left: 46px; right: 0; height: .5px; background: var(--line); }
+.sg svg { width: 20px; height: 20px; flex: none; fill: var(--dim); stroke: var(--dim); }
+.sg:active { background: var(--fill); }
+.sg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 90px 30px; text-align: center; }
+.s-empty svg { width: 54px; height: 54px; fill: var(--dim); margin-bottom: 10px; }
+.s-empty b { font-size: 20px; }
+.s-empty span { font-size: 14px; color: var(--dim); }
+#cat-head { margin: 12px 16px 6px; padding: 26px 18px 18px; border-radius: 20px; color: #fff; position: relative; box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+#cat-head h2 { margin: 18px 0 0; font-size: 32px; font-weight: 800; }
+#cat-back { background: rgba(0,0,0,.25); color: #fff; width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 24px; line-height: 1; position: absolute; left: 14px; top: 12px; }
+#page-search[data-st="cat"] #s-row { display: none; }
+@media (min-width: 700px) { #s-tiles { grid-template-columns: repeat(3, 1fr); } }

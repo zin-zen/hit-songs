@@ -632,24 +632,78 @@ function showPage(name) {
   document.querySelectorAll('.page').forEach((p) => (p.hidden = p.id !== 'page-' + name));
   document.querySelectorAll('#tabbar button').forEach((b) => b.classList.toggle('on', b.dataset.page === name));
   window.scrollTo(0, 0);
-  if (name === 'search') setTimeout(() => $('#q').focus(), 50);
 }
 $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) showPage(b.dataset.page); });
 
-/* ---------- Tìm kiếm ---------- */
+/* ---------- Tìm kiếm (kiểu Apple: ô lớn, thẻ thể loại, gợi ý khi gõ, tìm gần đây) ---------- */
+const TILES = [
+  { n: 'Nhạc Việt', c: '#34a853,#176b32', e: '🇻🇳', go: 'vn' },
+  { n: 'Quốc tế', c: '#ff5e8a,#b3144f', e: '🌍', go: 'intl' },
+  { n: 'Karaoke', c: '#ff3b5c,#a30f33', e: '🎤', q: 'karaoke beat chuẩn nhạc việt' },
+  { n: 'Tiệc tùng', c: '#b13a8c,#4e1450', e: '🎉', q: 'nhạc tiệc tùng sôi động remix' },
+  { n: 'Thư giãn', c: '#2aa3c0,#0a4f63', e: '🌊', q: 'nhạc chill thư giãn' },
+  { n: 'Tình yêu', c: '#ff7eb3,#c42a63', e: '💗', q: 'nhạc tình yêu hay nhất' },
+  { n: 'Buồn', c: '#5a6ea0,#1f2740', e: '🌧️', q: 'nhạc buồn tâm trạng' },
+  { n: 'Hứng khởi', c: '#ffa23c,#c4500a', e: '☀️', q: 'nhạc năng lượng tích cực' },
+  { n: 'Tập trung', c: '#7aa03e,#33501a', e: '🎧', q: 'lofi nhạc tập trung học bài' },
+  { n: 'Ballad', c: '#8a68b8,#3a2660', e: '🎹', q: 'ballad việt hay nhất' },
+  { n: 'Rap', c: '#f2c230,#8a5a00', e: '🔥', q: 'rap việt hay nhất' },
+  { n: 'K-Pop', c: '#ff4fa3,#8f1260', e: '💜', q: 'kpop hits mới nhất' },
+  { n: 'EDM', c: '#10c8ff,#0645a8', e: '⚡', q: 'edm hits sôi động' },
+  { n: 'Thập niên 2000', c: '#d08440,#5e3010', e: '📼', q: 'nhạc hit 2000s' },
+];
+$('#s-tiles').innerHTML = TILES.map((t, i) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${i}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; }).join('');
+
+const scope = () => ($('#s-scope .on') || {}).dataset?.s || 'all';
+const recents = () => LS.get('recent', []) || [];
+function addRecent(q) { const r = recents().filter((x) => x.toLowerCase() !== q.toLowerCase()); r.unshift(q); LS.set('recent', r.slice(0, 12)); }
+function renderRecent() {
+  const r = recents();
+  $('#s-recent').innerHTML = r.length
+    ? `<h2 class="sec">Tìm kiếm gần đây <button type="button" class="link" id="rc-clear">Xóa</button></h2><div class="group">${r.map((x) => `<div class="sg" data-q="${esc(x)}"><svg viewBox="0 0 24 24"><path d="M12 7v5l3 2M21 12a9 9 0 1 1-3-6.7M21 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${esc(x)}</span></div>`).join('')}</div>`
+    : `<div class="s-empty"><svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg><b>Chưa có tìm kiếm gần đây</b><span>Các tìm kiếm của bạn sẽ hiện ở đây</span></div>`;
+}
+// Trạng thái trang: idle (thẻ thể loại) · focus (gần đây) · typing (gợi ý + kết quả) · cat (kết quả thể loại)
+function setSearchState(st) {
+  const pg = $('#page-search');
+  pg.dataset.st = st;
+  const typing = st === 'typing', focus = st === 'focus', cat = st === 'cat', idle = st === 'idle';
+  $('#s-tiles').hidden = !idle;
+  $('#s-title').hidden = !idle;
+  $('#s-recent').hidden = !focus;
+  $('#s-sug').hidden = !typing;
+  $('#s-scope').hidden = idle || cat;
+  $('#q-x').hidden = idle;
+  $('#cat-head').hidden = !cat;
+  if (focus) renderRecent();
+  if (idle || focus) {
+    state.lists.online = []; state.lists.local = []; fill('online', '#list-online'); fill('local', '#list-local');
+    $('#h-online').hidden = $('#h-local').hidden = true; $('#s-status').textContent = '';
+  }
+}
+function exitSearch() { $('#q').value = ''; $('#q').blur(); sugSeq++; setSearchState('idle'); window.scrollTo(0, 0); }
+
 function searchLocal(q) {
   const n = normalize(q);
   const seen = new Set();
-  const pool = state.lib.concat(state.songs).filter((s) => !seen.has(s.id) && seen.add(s.id));
+  const pool = state.lib.concat(LS.get('hist', []) || [], state.songs).filter((s) => !seen.has(s.id) && seen.add(s.id));
   state.lists.local = n ? pool.filter((s) => normalize(s.title + ' ' + s.artist).includes(n)).slice(0, 30) : [];
   fill('local', '#list-local');
   $('#h-local').hidden = !state.lists.local.length;
 }
 const isoSec = (iso = '') => { const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
 
+// Nhớ kết quả 12 giờ để đỡ tốn lượt tìm YouTube miễn phí mỗi ngày
+function cacheGet(q) { const c = LS.get('qcache', {}) || {}; const e = c[q.toLowerCase()]; return e && Date.now() - e.t < 12 * 3600e3 ? e.items : null; }
+function cachePut(q, items) {
+  const c = LS.get('qcache', {}) || {}; c[q.toLowerCase()] = { t: Date.now(), items: items.map(slim) };
+  const ks = Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(0, 10); const o = {}; ks.forEach((k) => (o[k] = c[k])); LS.set('qcache', o);
+}
 async function searchOnline(q) {
   const key = window.YT_KEY;
   const st = $('#s-status');
+  const hit = cacheGet(q);
+  if (hit) { state.lists.online = hit; fill('online', '#list-online'); $('#h-online').hidden = !hit.length; st.textContent = ''; return; }
   if (!key) { st.textContent = 'Chưa cài khóa tìm kiếm YouTube (xem file config.js). Hiện chỉ tìm trong danh sách của app.'; return; }
   st.textContent = 'Đang tìm trên YouTube...';
   try {
@@ -669,24 +723,78 @@ async function searchOnline(q) {
     })).filter((s) => s.duration >= 60 && s.duration <= 900);
     fill('online', '#list-online');
     $('#h-online').hidden = !state.lists.online.length;
+    if (state.lists.online.length) cachePut(q, state.lists.online);
     st.textContent = state.lists.online.length ? '' : 'Chỉ thấy video ngắn (Shorts) hoặc quá dài, không phù hợp.';
   } catch (err) {
     st.textContent = /quota/i.test(String(err.message)) ? 'Hôm nay đã hết lượt tìm trên YouTube, thử lại vào ngày mai.' : 'Không tìm được trên YouTube: ' + err.message;
   }
 }
+
+// Gợi ý khi đang gõ (miễn phí, không tốn lượt tìm)
+let sugSeq = 0;
+function fetchSuggest(q) {
+  return new Promise((res) => {
+    const cb = 'sg' + Date.now() + Math.floor(Math.random() * 1e4);
+    const s = document.createElement('script');
+    const done = (v) => { clearTimeout(t); delete window[cb]; s.remove(); res(v); };
+    const t = setTimeout(() => done([]), 2500);
+    window[cb] = (d) => done(((d && d[1]) || []).map((x) => (Array.isArray(x) ? x[0] : x)).filter(Boolean).slice(0, 6));
+    s.onerror = () => done([]);
+    s.src = 'https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&hl=vi&q=' + encodeURIComponent(q) + '&jsonp=' + cb;
+    document.head.appendChild(s);
+  });
+}
+let sugTimer = 0;
+function showSuggest(q) {
+  clearTimeout(sugTimer);
+  const my = ++sugSeq;
+  sugTimer = setTimeout(async () => {
+    const list = await fetchSuggest(q);
+    if (my !== sugSeq || $('#page-search').dataset.st !== 'typing') return;
+    $('#s-sug').innerHTML = list.map((x) => `<div class="sg" data-q="${esc(x)}"><svg viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 5.9 12.1l4.3 4.3-1.4 1.4-4.3-4.3A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z"/></svg><span>${esc(x)}</span></div>`).join('');
+  }, 180);
+}
+
+function runSearch(q) {
+  q = q.trim(); if (q.length < 2) return;
+  $('#q').value = q; $('#q').blur();
+  addRecent(q); sugSeq++;
+  setSearchState('typing'); $('#s-sug').hidden = true; $('#s-sug').innerHTML = '';
+  searchLocal(q);
+  if (scope() === 'all') searchOnline(q); else $('#s-status').textContent = '';
+}
+async function openCat(t) {
+  if (t.go) { LS.set('region', t.go); renderToday(); showPage('today'); return; }
+  setSearchState('cat'); $('#cat-name').textContent = t.n; $('#cat-head').style.background = `linear-gradient(145deg,${t.c.split(',')[0]},${t.c.split(',')[1]})`;
+  state.lists.local = []; fill('local', '#list-local'); $('#h-local').hidden = true;
+  window.scrollTo(0, 0);
+  await searchOnline(t.q);
+}
+$('#s-tiles').addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (b) openCat(TILES[+b.dataset.i]); });
+$('#cat-back').onclick = exitSearch;
+$('#q-x').onclick = exitSearch;
+$('#s-scope').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#s-scope button').forEach((x) => x.classList.toggle('on', x === b));
+  const q = $('#q').value.trim();
+  if (q.length >= 2 && $('#page-search').dataset.st === 'typing') { if (scope() === 'all') searchOnline(q); else { state.lists.online = []; fill('online', '#list-online'); $('#h-online').hidden = true; $('#s-status').textContent = ''; } }
+});
+function sgTap(e) {
+  const r = e.target.closest('#rc-clear'); if (r) { LS.set('recent', []); renderRecent(); return; }
+  const s = e.target.closest('.sg'); if (s) runSearch(s.dataset.q);
+}
+$('#s-recent').addEventListener('click', sgTap);
+$('#s-sug').addEventListener('click', sgTap);
+$('#q').addEventListener('focus', () => { if (!$('#q').value.trim() && $('#page-search').dataset.st !== 'cat') setSearchState('focus'); });
 $('#q').addEventListener('input', (e) => {
   const q = e.target.value;
+  if (!q.trim()) { sugSeq++; setSearchState('focus'); return; }
+  setSearchState('typing');
   searchLocal(q);
-  if (!q.trim()) { $('#s-status').textContent = ''; state.lists.online = []; fill('online', '#list-online'); $('#h-online').hidden = true; }
+  if (q.trim().length >= 2) showSuggest(q.trim());
 });
-$('#sform').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const q = $('#q').value.trim();
-  if (q.length < 2) return;
-  $('#q').blur();
-  searchLocal(q);
-  searchOnline(q);
-});
+$('#sform').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#q').value); });
+setSearchState('idle');
 
 /* ---------- Cài đặt cách phát ---------- */
 function openSetup() {
