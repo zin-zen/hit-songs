@@ -298,6 +298,12 @@ async function useBeat(song, start, idx) {
   }
   showOffset(); curLine = -2; updateChrome();
 }
+$('#k-sync').onclick = () => {
+  if (!state.song || !lines.length) { toast('Bài này chưa có lời chạy theo nhạc'); return; }
+  const off = Math.round(lines[0].t - pos());
+  LS.set(offKey(), off); showOffset(); curLine = -2;
+  toast('Đã căn lời theo thời điểm bạn bấm');
+};
 $('#k-beat').onclick = () => { if (state.song) useBeat(state.song, Math.max(0, pos() / 1000), LS.get('beatI:' + state.song.id, 0) + 1); };
 function leaveBeat() {
   if (!state.beat || !state.song) return;
