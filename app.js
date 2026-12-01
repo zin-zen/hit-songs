@@ -514,7 +514,7 @@ function renderLib() {
   state.lists.libKd = all.filter((s) => s.kind === 'kd');
   state.lists.lib = all.filter((s) => !['inst', 'ks', 'kd'].includes(s.kind));
   state.lists.hist = (LS.get('hist', []) || []).slice(0, 30);
-  fill('lib', '#list-lib'); fill('hist', '#list-hist'); fill('libInst', '#list-lib-inst'); fill('libKs', '#list-lib-ks'); fill('libKd', '#list-lib-kd');
+  fill('lib', '#list-lib'); fill('hist', '#list-hist'); fill('libInst', '#list-lib-inst'); fill('libKs', '#list-lib-ks'); fill('libKd', '#list-lib-kd'); try { renderTodayPl(); } catch {}
   $('#h-lib-inst').hidden = !state.lists.libInst.length; $('#h-lib-ks').hidden = !state.lists.libKs.length; $('#h-lib-kd').hidden = !state.lists.libKd.length;
   $('#h-hist').hidden = !state.lists.hist.length;
   $('#h-lib').hidden = !state.lists.lib.length;
@@ -717,7 +717,15 @@ const TILES = TGROUPS.flatMap((g) => g.tiles.map((t) => ({ ...t, kind: g.kind })
 const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; };
 $('#s-tiles').innerHTML = TGROUPS.map((g) => `<h2 class="sec">${esc(g.h)}</h2><div class="tgrid">${g.tiles.map((t) => tileBtn(TILES.find((x) => x.n === t.n))).join('')}</div>`).join('');
 // dải playlist gợi ý ở trang Hôm nay
-$('#today-pl').innerHTML = ['Piano bất hủ', 'Saxophone', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'].map((n) => tileBtn(TILES.find((x) => x.n === n))).join('');
+const PL_BASE = ['Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
+function renderTodayPl() {
+  const sc = { inst: 0, ks: 0, kd: 0, song: 0 };
+  (LS.get('hist', []) || []).concat(LS.get('lib', []) || []).forEach((x) => { sc[x.kind && sc[x.kind] !== undefined ? x.kind : 'song']++; });
+  const items = PL_BASE.map((n, i) => ({ t: TILES.find((x) => x.n === n), i })).filter((o) => o.t);
+  items.sort((a, b) => (sc[b.t.kind] - sc[a.t.kind]) || (a.i - b.i));
+  $('#today-pl').innerHTML = items.map((o) => tileBtn(o.t)).join('');
+}
+renderTodayPl();
 
 const scope = () => ($('#s-scope .on') || {}).dataset?.s || 'all';
 const recents = () => LS.get('recent', []) || [];
