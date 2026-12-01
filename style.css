@@ -583,3 +583,10 @@ body.lv-open #pages, body.lv-open #tabbar { visibility: hidden; }
 #ctx button:active { background: rgba(255,255,255,.08); border-radius: 14px; }
 /* cửa sổ cài đặt cũ cũng theo màu ảnh */
 #sheet { background: linear-gradient(155deg, color-mix(in srgb, var(--c2, #5a3d3a) 38%, #17120f), color-mix(in srgb, var(--c3, #3a2a2a) 26%, #120e0d)); border-color: color-mix(in srgb, var(--c1, #8a5a40) 55%, rgba(255,255,255,.2)); }
+
+/* v38: video karaoke ngang — chỉ giữ nút đóng, nhường toàn bộ thanh điều khiển cho YouTube (hết chồng lấn) */
+#lv.tv.v-video .lv-top { background: none; padding: 10px 14px; }
+#lv.tv.v-video .lv-top img, #lv.tv.v-video .lv-top .meta, #lv.tv.v-video #mode-btn, #lv.tv.v-video #more-btn, #lv.tv.v-video #lv-bottom { display: none !important; }
+#lv.tv.v-video #lv-close { position: absolute; top: 50%; left: 8px; right: auto; transform: translateY(-50%); margin: 0; width: 36px; height: 36px; background: rgba(0,0,0,.45) !important; border-radius: 50%; z-index: 5; pointer-events: auto; }
+#lv.tv.v-video #lv-close::after { display: none; }
+#lv.tv.v-video #lv-close svg { display: block !important; width: 18px; height: 18px; margin: auto; }

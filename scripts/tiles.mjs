@@ -1,6 +1,6 @@
 // Tạo data/tiles.json: danh sách bài cho từng thẻ thể loại ở trang Tìm kiếm.
 // Chạy trong GitHub Actions (có khóa YouTube) để điện thoại không tốn lượt tìm khi bấm thẻ.
-import { writeFile, mkdir } from 'node:fs/promises';
+import { writeFile, readFile, mkdir } from 'node:fs/promises';
 
 const KEY = process.env.YOUTUBE_API_KEY;
 if (!KEY) { console.error('Thiếu YOUTUBE_API_KEY'); process.exit(1); }
@@ -41,9 +41,16 @@ async function api(path, params) {
 }
 const sec = (iso = '') => { const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
 
-const out = {};
+// Tiết kiệm lượt: giữ dữ liệu cũ, chỉ làm mới thẻ còn thiếu hoặc cũ hơn 6 ngày, tối đa 10 thẻ mỗi lần (~1.000 lượt).
+let old = { tiles: {}, stamps: {} };
+try { old = JSON.parse(await readFile('data/tiles.json', 'utf8')); old.stamps = old.stamps || {}; } catch {}
+const out = { ...old.tiles }, stamps = { ...old.stamps };
+let spent = 0;
 for (const [name, o] of Object.entries(TILES)) {
+  if (out[name] && out[name].length && stamps[name] && Date.now() - Date.parse(stamps[name]) < 6 * 864e5) continue;
+  if (spent >= 10) break;
   try {
+    spent++;
     const p = { part: 'id', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', maxResults: 40, q: o.q, regionCode: 'VN', relevanceLanguage: 'vi' };
     if (o.mid) p.videoDuration = 'medium';
     if (o.recent) { p.publishedAfter = new Date(Date.now() - 365 * 864e5).toISOString(); p.order = 'viewCount'; }
@@ -57,9 +64,10 @@ for (const [name, o] of Object.entries(TILES)) {
       thumb: (x.snippet.thumbnails.medium || x.snippet.thumbnails.default || {}).url || '',
       likes: Number(x.statistics.likeCount || 0), duration: sec(x.contentDetails.duration), published: x.snippet.publishedAt,
     })).filter((x) => x.duration >= 90 && x.duration <= o.max).slice(0, 30);
+    stamps[name] = new Date().toISOString();
     console.log(name, out[name].length);
   } catch (e) { console.warn(name, 'lỗi:', e.message); }
 }
 if (!Object.keys(out).length) { console.error('Không lấy được thẻ nào, giữ nguyên file cũ.'); process.exit(1); }
 await mkdir('data', { recursive: true });
-await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out }));
+await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out, stamps }));

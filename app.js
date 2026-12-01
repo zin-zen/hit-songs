@@ -297,14 +297,21 @@ async function findBeats(song) {
   const key = window.YT_KEY; if (!key) throw new Error('nokey');
   const { artist, name } = splitTitle(song);
   const q = `${name} ${firstArtist(artist)} instrumental karaoke beat`;
-  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: 15, q, key }));
-  const sj = await sr.json(); if (!sr.ok) throw new Error((sj.error && sj.error.message) || sr.status);
-  const ids = (sj.items || []).map((x) => x.id.videoId).filter(Boolean);
-  if (!ids.length) return [];
-  const vr = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,contentDetails', id: ids.join(','), key }));
-  const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
+  let cand;
+  try {
+    const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: 15, q, key }));
+    const sj = await sr.json(); if (!sr.ok) throw new Error((sj.error && sj.error.message) || sr.status);
+    const ids = (sj.items || []).map((x) => x.id.videoId).filter(Boolean);
+    if (!ids.length) return [];
+    const vr = await fetch('https://www.googleapis.com/youtube/v3/videos?' + new URLSearchParams({ part: 'snippet,contentDetails', id: ids.join(','), key }));
+    const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
+    cand = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }));
+  } catch (e) {
+    if (!isQuotaErr(e)) throw e;
+    try { cand = (await freeSearch(q)).map((v) => ({ id: v.id, title: v.title, duration: v.duration })); } catch { throw e; }
+  }
   const tol = Math.max(40, song.duration * 0.25), nn = normalize(name);
-  const list = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }))
+  const list = cand
     .filter((v) => normalize(v.title).includes(nn) && BEAT_RE.test(v.title) && !BAD_RE.test(v.title) && v.duration >= 60 && v.duration <= 900 && Math.abs(v.duration - song.duration) <= tol)
     .map((v) => ({ ...v, score: (normalize(v.title).includes(nn) ? 0 : 1000) + (/instrumental|off[\s-]*vocal|no[\s-]*vocal/i.test(v.title) ? 0 : 200) + Math.abs(v.duration - song.duration) }))
     .sort((x, y) => x.score - y.score).slice(0, 5).map((v) => ({ id: v.id, title: v.title, duration: v.duration }));
@@ -373,7 +380,6 @@ $('#disc-file').onchange = (e) => {
   };
   img.src = url; e.target.value = '';
 };
-$('#disc-reset').onclick = () => { LS.set('disc-photo', ''); refreshDisc(); };
 
 /* ---------- Màn hình lời ---------- */
 let wakeLock = null;
@@ -776,6 +782,20 @@ function cachePut(q, items) {
   const c = LS.get('qcache', {}) || {}; c[q.toLowerCase()] = { t: Date.now(), items: items.map(slim) };
   const ks = Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(0, 10); const o = {}; ks.forEach((k) => (o[k] = c[k])); LS.set('qcache', o);
 }
+
+/* ---------- Tìm miễn phí khi hết lượt YouTube (Invidious / Piped, không cần khóa) ---------- */
+const FREE_INV = ['yewtu.be', 'inv.nadeko.net', 'invidious.nerdvpn.de', 'invidious.privacyredirect.com'];
+const FREE_PIPED = ['pipedapi.kavin.rocks', 'pipedapi.adminforge.de', 'api.piped.private.coffee'];
+const isQuotaErr = (e) => /quota|exceeded|403/i.test(String((e && e.message) || e));
+async function freeSearch(q) {
+  const get = async (url, ms = 5000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
+  const tries = [
+    ...FREE_INV.map((h) => get(`https://${h}/api/v1/search?type=video&q=${encodeURIComponent(q)}`).then((j) => { if (!Array.isArray(j) || !j.length) throw 0; return j.filter((x) => x.videoId).map((x) => ({ id: x.videoId, title: x.title, artist: String(x.author || '').replace(/\s*-\s*Topic$/i, ''), duration: x.lengthSeconds || 0, likes: 0, published: x.published ? new Date(x.published * 1000).toISOString() : '' })); })),
+    ...FREE_PIPED.map((h) => get(`https://${h}/search?filter=videos&q=${encodeURIComponent(q)}`).then((j) => { const a = j && j.items; if (!a || !a.length) throw 0; return a.filter((x) => x.url && /watch\?v=/.test(x.url)).map((x) => ({ id: x.url.split('v=')[1], title: x.title, artist: String(x.uploaderName || '').replace(/\s*-\s*Topic$/i, ''), duration: x.duration || 0, likes: 0, published: '' })); })),
+  ];
+  const res = await Promise.any(tries);
+  return res.map((s) => ({ ...s, thumb: 'https://i.ytimg.com/vi/' + s.id + '/mqdefault.jpg' })).filter((s) => s.duration >= 60 && s.duration <= 900);
+}
 async function searchOnline(q) {
   const key = window.YT_KEY;
   const st = $('#s-status');
@@ -803,7 +823,15 @@ async function searchOnline(q) {
     if (state.lists.online.length) cachePut(q, state.lists.online);
     st.textContent = state.lists.online.length ? '' : 'Chỉ thấy video ngắn (Shorts) hoặc quá dài, không phù hợp.';
   } catch (err) {
-    st.textContent = /quota/i.test(String(err.message)) ? 'Hôm nay đã hết lượt tìm trên YouTube, sẽ có lại khoảng 15 giờ chiều mai (giờ Việt Nam). Bạn vẫn xem được các bài trong app và dùng ô tìm "Trong app".' : 'Không tìm được trên YouTube: ' + err.message;
+    if (isQuotaErr(err)) {
+      st.textContent = 'Hết lượt YouTube hôm nay, đang tìm bằng nguồn dự phòng...';
+      try {
+        const list = await freeSearch(q);
+        if (list.length) { state.lists.online = list; fill('online', '#list-online'); $('#h-online').hidden = false; cachePut(q, list); st.textContent = 'Kết quả từ nguồn dự phòng (không tốn lượt YouTube).'; return; }
+      } catch {}
+      const h = new Date(Date.now() + 7 * 3600e3).getUTCHours();
+      st.textContent = 'Hôm nay đã hết lượt tìm trên YouTube và các nguồn dự phòng cũng không phản hồi. Lượt tìm có lại khoảng 15 giờ ' + (h >= 15 ? 'chiều mai' : 'chiều nay') + ' (giờ Việt Nam). Bạn vẫn dùng được các bài trong app và ô tìm "Trong app".';
+    } else st.textContent = 'Không tìm được trên YouTube: ' + err.message;
   }
 }
 
@@ -1039,3 +1067,36 @@ $('#more-btn').onclick = () => openCtx(state.song, $('#more-btn'), true);
   document.addEventListener('click', (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }
 { const _rd = refreshDisc; refreshDisc = function () { _rd(); try { applyPalette(state.song); } catch {} }; }
+
+/* ---------- v39: sao lưu / khôi phục ---------- */
+const BK_KEYS = ['lib', 'hist', 'disc-photo', 'recent', 'pmode', 'view', 'tv', 'party'];
+$('#bk-save').onclick = async () => {
+  const data = { app: 'hit1m', ver: 39, at: new Date().toISOString(), ls: {} };
+  BK_KEYS.forEach((k) => { const v = LS.get(k, undefined); if (v !== undefined && v !== null && v !== '') data.ls[k] = v; });
+  const name = 'hit1m-saoluu-' + new Date().toISOString().slice(0, 10) + '.json';
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  try {
+    const f = new File([blob], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sao lưu Hit 1M' }); toast('Đã tạo file sao lưu', 2000); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  toast('Đã tải file sao lưu', 2000);
+};
+$('#bk-file').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'hit1m' || !d.ls) throw new Error('bad');
+    let n = 0;
+    // thư viện/lịch sử: gộp với dữ liệu đang có, không trùng bài
+    for (const k of ['lib', 'hist']) {
+      if (!Array.isArray(d.ls[k])) continue;
+      const cur = LS.get(k, []) || [], ids = new Set(cur.map((s) => s.id));
+      const add = d.ls[k].filter((s) => s && s.id && !ids.has(s.id));
+      LS.set(k, cur.concat(add)); n += add.length;
+    }
+    ['disc-photo', 'recent', 'pmode', 'view', 'tv', 'party'].forEach((k) => { if (d.ls[k] !== undefined && (k !== 'disc-photo' || !LS.get('disc-photo', ''))) LS.set(k, d.ls[k]); });
+    toast('Đã nạp xong, thêm ' + n + ' bài. Đang tải lại...', 2500);
+    setTimeout(() => location.reload(), 1200);
+  } catch { toast('File không đúng, không nạp được', 3000); }
+};
