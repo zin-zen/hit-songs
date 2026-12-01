@@ -447,3 +447,77 @@ body.lv-open #pages, body.lv-open #tabbar { visibility: hidden; }
   #disc i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 32%; height: 32%; margin: -16% 0 0 -16%; border-radius: 50%; background: #15161b; }
   #disc::after { background: conic-gradient(from 25deg, rgba(255,255,255,0) 0, rgba(255,255,255,.28) 6%, rgba(255,255,255,0) 18%, rgba(255,255,255,0) 50%, rgba(255,255,255,.2) 56%, rgba(255,255,255,0) 68%); }
 }
+#offset { flex-wrap: wrap; row-gap: 6px; }
+
+/* ===== v31: đĩa kính mỏng + trong, bố cục karaoke ngang/dọc ===== */
+#disc, #lv.v-disc #disc, #lv.v-karaoke #disc, #lv.tv #disc { padding: 2.4%; background: repeating-radial-gradient(circle at 50% 50%, rgba(255,255,255,.04) 0 1px, rgba(255,255,255,0) 1px 4px), linear-gradient(145deg, rgba(255,255,255,.18), rgba(255,255,255,.03) 45%, rgba(255,255,255,.09)); -webkit-backdrop-filter: blur(12px) saturate(1.5); backdrop-filter: blur(12px) saturate(1.5); border: .5px solid rgba(255,255,255,.4); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.05); }
+#disc img { box-shadow: 0 0 0 .5px rgba(255,255,255,.45), 0 2px 16px rgba(0,0,0,.28); }
+#disc i { width: 4.5%; height: 4.5%; background: rgba(255,255,255,.55); border: .5px solid rgba(255,255,255,.8); box-shadow: 0 1px 6px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+#disc i::after { width: 34%; height: 34%; background: rgba(10,12,18,.8); box-shadow: none; }
+#disc::after { opacity: .7; }
+@media (orientation: portrait) {
+  #lv.v-disc #disc { width: min(90vw, 50vh); height: min(90vw, 50vh); }
+  /* karaoke dọc: đĩa nhỏ lại, chữ chạy nằm dưới đĩa (không đè lên ảnh), trình phát lùi xuống đáy */
+  #lv.v-karaoke #disc-pane { flex: 0 0 auto; padding-top: 34px; }
+  #lv.v-karaoke #disc { opacity: 1; width: min(60vw, 29vh); height: min(60vw, 29vh); }
+  #lv.v-karaoke #kara { position: static; order: 2; transform: none; flex: 1 1 auto; min-height: 120px; padding: 10px 24px 0; pointer-events: auto; justify-content: center; }
+  #lv.v-karaoke #k-cur { font-size: clamp(26px, 7.4vw, 34px); text-shadow: none; margin-bottom: 10px; }
+  #lv.v-karaoke #k-next { font-size: 17px; text-shadow: none; }
+  #lv.v-karaoke #k-next2 { display: block; font-size: 15px; }
+  #lv.v-karaoke .lv-top { order: 3; padding-top: 6px; }
+  #lv.v-karaoke .lv-top .meta b { font-size: 18px; }
+  #lv.v-karaoke .lv-top .meta span { font-size: 15px; }
+}
+/* karaoke ngang: đĩa lên cao, dòng chữ chạy trải ngang nằm ngay trên thanh thời gian */
+@media (orientation: landscape) {
+  #lv.tv.v-karaoke { grid-template-columns: 1fr 26%; grid-template-rows: auto auto 1fr auto auto; }
+  #lv.tv.v-karaoke #disc-pane { grid-column: 1; grid-row: 3; padding: 0; align-items: center; justify-content: flex-start; min-height: 0; overflow: visible; }
+  #lv.tv.v-karaoke #disc { width: min(34vw, 44vh); margin: 0; }
+  #lv.tv.v-karaoke #tv-queue { grid-column: 2; grid-row: 3; }
+  #lv.tv.v-karaoke #kara { grid-column: 1 / -1; grid-row: 4; width: 100%; align-self: auto; align-items: center; justify-content: center; text-align: center; padding: 0 5vw 1vh; overflow: hidden; }
+  #lv.tv.v-karaoke #k-prev, #lv.tv.v-karaoke #k-next2 { display: none; }
+  #lv.tv.v-karaoke #k-cur { text-align: center; font-size: clamp(30px, 4vw, 72px); margin: .05em 0 .15em; min-height: 0; }
+  #lv.tv.v-karaoke #k-next { text-align: center; font-size: clamp(18px, 2vw, 36px); margin: 0; }
+  #lv.tv.v-karaoke #lv-bottom { grid-row: 5; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #lv.tv.v-karaoke { grid-template-columns: 1fr 28%; }
+  #lv.tv.v-karaoke #disc { height: 100%; width: auto; max-width: 36vw; max-height: none; aspect-ratio: 1; }
+  #lv.tv.v-karaoke #k-cur { font-size: 24px; margin: 0 0 2px; }
+  #lv.tv.v-karaoke #k-next { font-size: 14px; }
+  #lv.tv.v-karaoke #kara { padding: 0 4vw 2px; }
+  #lv.tv.v-karaoke .k-btns { display: none; }
+}
+@media (orientation: landscape) { #lv.tv.v-karaoke #disc-pane { padding-bottom: 8px; } }
+
+/* ===== v31: playlist (không lời, karaoke đơn / song ca), dải gợi ý, xem video ===== */
+#s-tiles { display: block; padding: 0; }
+#s-tiles h2.sec { margin: 22px 20px 0; }
+.tgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 10px 16px 0; }
+@media (min-width: 700px) { .tgrid { grid-template-columns: repeat(3, 1fr); } }
+.hscroll { display: flex; gap: 12px; overflow-x: auto; padding: 12px 16px 4px; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll .tile { flex: none; width: 150px; scroll-snap-align: start; }
+.hscroll .tile b { font-size: 16px; }
+.hscroll .tile i { font-size: 38px; }
+.act { display: flex; gap: 12px; align-items: center; padding: 14px 16px 0; }
+.act[hidden] { display: none; }
+.act button { height: 52px; border-radius: 26px; padding: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 19px; font-weight: 700; }
+.act #ha-shuf, .act #ha-save, .act #ca-shuf { width: 52px; flex: none; background: var(--fill); color: var(--text); }
+.act #ha-play, .act #ca-play { flex: 1; background: var(--text); color: var(--bg); }
+.act svg { width: 22px; height: 22px; }
+.act #ha-play svg, .act #ca-play svg { fill: currentColor; }
+#cat-head { min-height: 128px; }
+#cat-cover { position: absolute; right: 16px; top: 16px; width: 98px; height: 98px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; border-radius: 14px; overflow: hidden; box-shadow: 0 8px 22px rgba(0,0,0,.4); }
+#cat-cover[hidden] { display: none; }
+#cat-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#cat-sub { display: block; margin-top: 16px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .85; font-weight: 700; }
+#cat-head h2 { margin-top: 4px; }
+/* xem video (bản karaoke có lời chạy sẵn trên video) */
+#lv.v-video #disc-pane, #lv.v-video #lyrics, #lv.v-video #kara { display: none !important; }
+#lv.v-video #yt-wrap { position: relative; right: auto; bottom: auto; opacity: 1; pointer-events: auto; z-index: 1; order: 1; flex: none; width: calc(100% - 24px); height: auto; aspect-ratio: 16 / 9; margin: 40px 12px 0; border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+#lv.v-video #lv-bottom { margin-top: auto; }
+#lv.tv.v-video #yt-wrap { grid-column: 1 / -1; grid-row: 3; width: auto; height: 100%; max-width: 100%; justify-self: center; margin: 0; }
+#lv.tv.v-video #disc-pane { display: none !important; }
+#lv.tv.v-video #tv-queue { display: none; }
+@media (orientation: portrait) { #views button { min-width: 68px; padding: 8px 8px 7px; } #views { gap: 6px; } }

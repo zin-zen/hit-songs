@@ -14,7 +14,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=30">
+  <link rel="stylesheet" href="style.css?v=31">
 </head>
 <body>
   <main id="pages">
@@ -28,7 +28,9 @@
         <button data-r="vn">Nhạc Việt</button>
       </div>
       <div id="hero"></div>
-      <div id="hero-act"><button id="ha-shuf" type="button" aria-label="Phát ngẫu nhiên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button id="ha-play" type="button"><svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Phát</button><button id="ha-save" type="button" aria-label="Lưu bài nổi bật"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div id="hero-act" class="act"><button id="ha-shuf" type="button" aria-label="Phát ngẫu nhiên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button id="ha-play" type="button"><svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Phát</button><button id="ha-save" type="button" aria-label="Lưu bài nổi bật"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <h2 class="sec">Playlist cho bạn</h2>
+      <div id="today-pl" class="hscroll"></div>
       <h2 class="sec" id="today-h">Hot tuần này</h2>
       <div id="list-today" class="group"></div>
       <p id="updated" class="foot"></p>
@@ -47,7 +49,8 @@
       <div id="s-tiles"></div>
       <div id="s-recent" hidden></div>
       <div id="s-sug" class="group" hidden></div>
-      <div id="cat-head" hidden><button id="cat-back" type="button" aria-label="Quay lại">‹</button><h2 id="cat-name"></h2></div>
+      <div id="cat-head" hidden><button id="cat-back" type="button" aria-label="Quay lại">‹</button><div id="cat-cover" hidden></div><small id="cat-sub"></small><h2 id="cat-name"></h2></div>
+      <div id="cat-act" class="act" hidden><button id="ca-shuf" type="button" aria-label="Phát ngẫu nhiên"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button id="ca-play" type="button"><svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>Phát tất cả</button></div>
       <p id="s-status" class="foot"></p>
       <h2 class="sec" id="h-local" hidden>Trong app</h2>
       <div id="list-local" class="group"></div>
@@ -63,7 +66,13 @@
       <p id="party-empty" class="foot">Bấm ♫ ở bài hát để xếp vào hàng. Hát xong, app tự chuyển sang bài kế tiếp trong hàng.</p>
       <h2 class="sec" id="h-hist" hidden>Nghe gần đây <button id="hist-clear" class="link">Xóa</button></h2>
       <div id="list-hist" class="group"></div>
-      <h2 class="sec" id="h-lib" hidden>Đã lưu</h2>
+      <h2 class="sec" id="h-lib-inst" hidden>Nhạc không lời đã lưu</h2>
+      <div id="list-lib-inst" class="group"></div>
+      <h2 class="sec" id="h-lib-ks" hidden>Karaoke hát đơn đã lưu</h2>
+      <div id="list-lib-ks" class="group"></div>
+      <h2 class="sec" id="h-lib-kd" hidden>Karaoke song ca đã lưu</h2>
+      <div id="list-lib-kd" class="group"></div>
+      <h2 class="sec" id="h-lib" hidden>Bài hát đã lưu</h2>
       <div id="list-lib" class="group"></div>
       <p id="lib-empty" class="foot" hidden>Chưa có bài nào. Bấm dấu ＋ ở bất kỳ bài hát nào để thêm vào đây.</p>
     </section>
@@ -98,6 +107,7 @@
     <div id="views">
       <button data-v="lyrics" class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Lời</span></button>
       <button data-v="disc"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3a9 9 0 0 1 6.4 2.6"/></svg><span>Đĩa</span></button>
+      <button data-v="video"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg><span>Video</span></button>
       <button data-v="karaoke"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg><span>Karaoke</span></button>
     </div>
     <div id="disc-pane">
@@ -121,12 +131,14 @@
       <div class="sh-row sh-kara"><span>Karaoke</span><div class="k-btns"><button id="k-sync">Căn lời: bấm khi bắt đầu hát câu đầu</button><button id="k-beat">Bản beat khác</button></div></div>
       <div class="sh-row"><span>Màn hình lớn</span><div class="k-btns"><button id="tv-btn">Chế độ TV: tự động</button></div></div>
       <div class="sh-row"><span>Hàng chờ</span><div class="k-btns"><button id="q-add">Xếp bài này vào hàng chờ karaoke</button></div></div>
-      <div class="sh-row"><span>Phiên bản</span><span>30 · ngày 30/11</span></div>
+      <div class="sh-row"><span>Phiên bản</span><span>31 · ngày 1/12</span></div>
       <div class="sh-row"><span>Lời lệch?</span><div id="offset">
         
         <button id="off-minus2">−2s</button>
         <button id="off-minus">−0,5s</button>
+        <button id="off-minus1">−0,1s</button>
         <span id="off-val">0s</span>
+        <button id="off-plus1">+0,1s</button>
         <button id="off-plus">+0,5s</button>
         <button id="off-plus2">+2s</button>
       </div></div>
@@ -164,8 +176,8 @@
 
   <div id="toast" hidden></div>
 
-  <script src="lib.js?v=30"></script>
+  <script src="lib.js?v=31"></script>
   <script src="config.js"></script>
-  <script src="app.js?v=30"></script>
+  <script src="app.js?v=31"></script>
 </body>
 </html>

@@ -5,19 +5,32 @@ import { writeFile, mkdir } from 'node:fs/promises';
 const KEY = process.env.YOUTUBE_API_KEY;
 if (!KEY) { console.error('Thiếu YOUTUBE_API_KEY'); process.exit(1); }
 const API = 'https://www.googleapis.com/youtube/v3';
+// Tên thẻ phải trùng với thẻ trong app.js. opt: recent = chỉ bài mới 12 tháng + xếp theo lượt xem; mid = video 4-20 phút; max = số giây tối đa.
 const TILES = {
-  'Karaoke': 'karaoke beat chuẩn nhạc việt',
-  'Tiệc tùng': 'nhạc tiệc tùng sôi động remix',
-  'Thư giãn': 'nhạc chill thư giãn',
-  'Tình yêu': 'nhạc tình yêu hay nhất',
-  'Buồn': 'nhạc buồn tâm trạng',
-  'Hứng khởi': 'nhạc năng lượng tích cực',
-  'Tập trung': 'lofi nhạc tập trung học bài',
-  'Ballad': 'ballad việt hay nhất',
-  'Rap': 'rap việt hay nhất',
-  'K-Pop': 'kpop hits mới nhất',
-  'EDM': 'edm hits sôi động',
-  'Thập niên 2000': 'nhạc hit 2000s',
+  'Piano bất hủ': { q: 'piano nhạc không lời bất hủ', mid: 1, max: 1200 },
+  'Guitar không lời': { q: 'guitar acoustic không lời nhạc xưa', mid: 1, max: 1200 },
+  'Saxophone': { q: 'saxophone hòa tấu nhạc không lời hay nhất', mid: 1, max: 1200 },
+  'Violin': { q: 'violin hòa tấu nhạc không lời bất hủ', mid: 1, max: 1200 },
+  'Hot hiện nay': { q: 'nhạc không lời piano cover hot nhất hiện nay', recent: 1, mid: 1, max: 1200 },
+  'Nhạc xưa hòa tấu': { q: 'hòa tấu nhạc vàng bolero không lời', mid: 1, max: 1200 },
+  'Tone nam': { q: 'karaoke beat tone nam nhạc việt', max: 600 },
+  'Tone nữ': { q: 'karaoke beat tone nữ nhạc việt', max: 600 },
+  'Nhạc trẻ hot': { q: 'karaoke beat nhạc trẻ hot nhất', recent: 1, max: 600 },
+  'Trữ tình, bolero': { q: 'karaoke beat bolero trữ tình', max: 600 },
+  'Song ca nam nữ': { q: 'karaoke song ca nam nữ beat chuẩn', max: 600 },
+  'Song ca nhạc trẻ': { q: 'karaoke song ca nhạc trẻ beat', recent: 1, max: 600 },
+  'Song ca trữ tình': { q: 'karaoke song ca bolero trữ tình', max: 600 },
+  'Tiệc tùng': { q: 'nhạc tiệc tùng sôi động remix', max: 600 },
+  'Thư giãn': { q: 'nhạc chill thư giãn', max: 600 },
+  'Tình yêu': { q: 'nhạc tình yêu hay nhất', max: 600 },
+  'Buồn': { q: 'nhạc buồn tâm trạng', max: 600 },
+  'Hứng khởi': { q: 'nhạc năng lượng tích cực', max: 600 },
+  'Tập trung': { q: 'lofi nhạc tập trung học bài', max: 600 },
+  'Ballad': { q: 'ballad việt hay nhất', max: 600 },
+  'Rap': { q: 'rap việt hay nhất', max: 600 },
+  'K-Pop': { q: 'kpop hits mới nhất', max: 600 },
+  'EDM': { q: 'edm hits sôi động', max: 600 },
+  'Thập niên 2000': { q: 'nhạc hit 2000s', max: 600 },
 };
 async function api(path, params) {
   const u = new URL(`${API}/${path}`);
@@ -29,9 +42,12 @@ async function api(path, params) {
 const sec = (iso = '') => { const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
 
 const out = {};
-for (const [name, q] of Object.entries(TILES)) {
+for (const [name, o] of Object.entries(TILES)) {
   try {
-    const s = await api('search', { part: 'id', type: 'video', videoCategoryId: '10', maxResults: 25, q });
+    const p = { part: 'id', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', maxResults: 40, q: o.q, regionCode: 'VN', relevanceLanguage: 'vi' };
+    if (o.mid) p.videoDuration = 'medium';
+    if (o.recent) { p.publishedAfter = new Date(Date.now() - 365 * 864e5).toISOString(); p.order = 'viewCount'; }
+    const s = await api('search', p);
     const ids = (s.items || []).map((x) => x.id.videoId).filter(Boolean);
     if (!ids.length) continue;
     const v = await api('videos', { part: 'snippet,statistics,contentDetails', id: ids.join(',') });
@@ -40,7 +56,7 @@ for (const [name, q] of Object.entries(TILES)) {
       artist: x.snippet.channelTitle.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim(),
       thumb: (x.snippet.thumbnails.medium || x.snippet.thumbnails.default || {}).url || '',
       likes: Number(x.statistics.likeCount || 0), duration: sec(x.contentDetails.duration), published: x.snippet.publishedAt,
-    })).filter((x) => x.duration >= 60 && x.duration <= 900);
+    })).filter((x) => x.duration >= 90 && x.duration <= o.max).slice(0, 30);
     console.log(name, out[name].length);
   } catch (e) { console.warn(name, 'lỗi:', e.message); }
 }

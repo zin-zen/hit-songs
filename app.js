@@ -12,8 +12,8 @@ const state = {
   beat: null,
   songs: [], updatedAt: null,
   lib: LS.get('lib', []),                 // thư viện cá nhân (lưu cả bài tìm từ YouTube)
-  lists: { today: [], online: [], local: [], lib: [], hist: [] },
-  queue: [], idx: -1, song: null, shuffle: false,
+  lists: { today: [], online: [], local: [], lib: [], libInst: [], libKs: [], libKd: [], hist: [] },
+  queue: [], idx: -1, song: null,
 };
 const mode = () => LS.get('mode', 'yt');       // 'yt' = phát trong app (lời chuẩn), 'ext' = app nhạc ngoài
 const extApp = () => LS.get('app', 'spotify');
@@ -26,7 +26,7 @@ function toast(msg, ms = 2600) { const t = $('#toast'); t.textContent = msg; t.h
 
 /* ---------- Đồng hồ vị trí phát ---------- */
 let clock = { base: 0, startedAt: 0, running: false }; // chế độ app ngoài
-let yt = null, ytPending = null, ytStart = 0;                      // chế độ YouTube
+let yt = null, ytPending = null, ytStart = 0, ytk = { v: -1, at: 0 }, errSkips = 0;                      // chế độ YouTube
 
 function isPlaying() {
   if (mode() === 'yt') { try { return yt && yt.getPlayerState() === 1; } catch { return false; } }
@@ -39,7 +39,9 @@ function pos() {
       // đang chiếu quảng cáo: độ dài video khác hẳn độ dài bài -> chưa chạy lời
       const d = yt.getDuration();
       if (d > 0 && state.song && Math.abs(d - srcDur()) > 8) return 0;
-      return (yt.getCurrentTime() || 0) * 1000;
+      const v = yt.getCurrentTime() || 0, now = performance.now();
+      if (v !== ytk.v) { ytk = { v, at: now }; return v * 1000; }
+      return (v + (isPlaying() ? Math.min(0.35, (now - ytk.at) / 1000) : 0)) * 1000;
     } catch { return 0; }
   }
   return clock.running ? clock.base + (Date.now() - clock.startedAt) : clock.base;
@@ -95,16 +97,31 @@ function ensureYT(videoId, start = 0) {
       width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
       events: {
         onReady: () => { if (ytPending) { yt.loadVideoById({ videoId: ytPending, startSeconds: ytStart }); ytPending = null; } },
-        onStateChange: (e) => { if (e.data === 0) { if (!nextFromParty()) playIndex(nextIndex(1)); } updateChrome(); },
+        onStateChange: (e) => {
+          if (e.data === 1) errSkips = 0;
+          if (e.data === 0) {
+            if (pmode() === 'one') { try { yt.seekTo(0, true); yt.playVideo(); } catch {} }
+            else if (!nextFromParty()) playIndex(nextIndex(1));
+          }
+          updateChrome();
+        },
+        onError: (e) => {
+          if (![2, 5, 100, 101, 150].includes(e.data) || !state.song) return;
+          if (state.beat) { toast('Bản beat này không phát được, thử bản khác...', 3500); useBeat(state.song, 0, LS.get('beatI:' + state.song.id, 0) + 1); return; }
+          if (++errSkips > 4) { toast('Nhiều video liên tiếp không phát được trong app', 4000); return; }
+          toast('Video này không cho phát trong app, chuyển bài kế tiếp', 3500);
+          setTimeout(() => { if (!nextFromParty()) playIndex(nextIndex(1)); }, 1200);
+        },
       },
     });
   };
 }
 
 /* ---------- Chọn bài ---------- */
+const pmode = () => LS.get('pmode', 'all'); // all = phát tiếp cả danh sách · shuffle · one = lặp 1 bài
 function nextIndex(dir) {
   const n = state.queue.length;
-  if (state.shuffle && dir > 0 && n > 1) { let r; do r = Math.floor(Math.random() * n); while (r === state.idx); return r; }
+  if (pmode() === 'shuffle' && dir > 0 && n > 1) { let r; do r = Math.floor(Math.random() * n); while (r === state.idx); return r; }
   return state.idx + dir;
 }
 
@@ -122,13 +139,15 @@ function playIndex(i) {
   $('#lv-artist').textContent = $('#mini-artist').textContent = d.fromTitle ? d.artist : song.artist;
   $('#t-all').textContent = fmtTime(song.duration * 1000);
   $('#mini').hidden = false;
+  const want = song.kind === 'inst' ? 'disc' : (song.kind === 'ks' || song.kind === 'kd') ? 'video' : LS.get('view', 'lyrics');
+  if (view !== want) { view = want; applyView(); }
   loadLyrics(song);
   setAccent(song);
   showOffset();
   if (mode() === 'yt') {
     if (clock.running) clock.running = false;
     $('#yt-wrap').hidden = false; $('#start-box').hidden = true;
-    if (view === 'karaoke') useBeat(song, 0); else ensureYT(song.id);
+    if (view === 'karaoke') { try { yt && yt.pauseVideo(); } catch {} useBeat(song, 0); } else ensureYT(song.id);
   } else {
     try { yt && yt.pauseVideo(); } catch {}
     $('#yt-wrap').hidden = true;
@@ -214,6 +233,8 @@ async function fetchLyrics(song) {
 async function loadLyrics(song) {
   lyricsFor = song.id; lines = []; curLine = -2;
   const box = $('#lyrics');
+  if (song.kind === 'inst') { box.innerHTML = '<p class="note">Đây là bản nhạc không lời.</p>'; return; }
+  if (song.kind === 'ks' || song.kind === 'kd') { box.innerHTML = '<p class="note">Đây là bản karaoke. Lời hiện ngay trên video, bấm tab Video để xem.</p>'; return; }
   box.innerHTML = '<p class="note">Đang tải lời bài hát...</p>';
   let data = LS.get('ly:' + song.id);
   if (!data) { data = await fetchLyrics(song); if (data) LS.set('ly:' + song.id, data); }
@@ -273,7 +294,7 @@ async function findBeats(song) {
   const key = window.YT_KEY; if (!key) throw new Error('nokey');
   const { artist, name } = splitTitle(song);
   const q = `${name} ${firstArtist(artist)} instrumental karaoke beat`;
-  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 15, q, key }));
+  const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: 15, q, key }));
   const sj = await sr.json(); if (!sr.ok) throw new Error((sj.error && sj.error.message) || sr.status);
   const ids = (sj.items || []).map((x) => x.id.videoId).filter(Boolean);
   if (!ids.length) return [];
@@ -396,12 +417,27 @@ $('#prev').onclick = () => {
   if (!state.queue.length) return;
   if (pos() > 4000) { setPos(0); curLine = -2; } else playIndex(state.idx - 1);
 };
-$('#shuffle').onclick = () => { state.shuffle = !state.shuffle; $('#shuffle').classList.toggle('on', state.shuffle); toast(state.shuffle ? 'Bật phát ngẫu nhiên' : 'Tắt phát ngẫu nhiên'); };
+const PM = {
+  all: { t: 'Phát tiếp cả danh sách, hết bài tự sang bài sau', p: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>' },
+  shuffle: { t: 'Phát ngẫu nhiên', p: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>' },
+  one: { t: 'Lặp lại bài đang chọn', p: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3M11 10h1.5v5"/>' },
+};
+function setPmode(m, say) {
+  LS.set('pmode', m);
+  $('#shuffle').firstElementChild.innerHTML = PM[m].p;
+  $('#shuffle').classList.toggle('on', m !== 'all');
+  $('#shuffle').setAttribute('aria-label', PM[m].t);
+  if (say) toast(PM[m].t, 2200);
+}
+$('#shuffle').onclick = () => setPmode({ all: 'shuffle', shuffle: 'one', one: 'all' }[pmode()], true);
+setPmode(pmode());
 function showOffset() { const v = offsetMs() / 1000; $('#off-val').textContent = (v > 0 ? '+' : '') + String(v).replace('.', ',') + 's'; }
 function bumpOffset(d) { if (!state.song) return; LS.set(offKey(), offsetMs() + d); showOffset(); curLine = -2; }
 $('#off-minus2').onclick = () => bumpOffset(-2000);
 $('#off-plus2').onclick = () => bumpOffset(2000);
 $('#off-minus').onclick = () => bumpOffset(-500);
+$('#off-minus1').onclick = () => bumpOffset(-100);
+$('#off-plus1').onclick = () => bumpOffset(100);
 $('#off-plus').onclick = () => bumpOffset(500);
 $('#mode-btn').onclick = () => {
   LS.set('mode', mode() === 'yt' ? 'ext' : 'yt');
@@ -413,7 +449,7 @@ $('#mode-btn').onclick = () => {
 
 /* ---------- Danh sách ---------- */
 const inLib = (id) => state.lib.some((s) => s.id === id);
-const slim = (s) => ({ id: s.id, title: s.title, artist: s.artist, thumb: s.thumb, likes: s.likes, duration: s.duration, published: s.published });
+const slim = (s) => ({ id: s.id, title: s.title, artist: s.artist, thumb: s.thumb, likes: s.likes, duration: s.duration, published: s.published, ...(s.kind && s.kind !== 'song' ? { kind: s.kind } : {}) });
 
 function rowHtml(s, list) {
   const d = splitTitle(s);
@@ -472,11 +508,16 @@ function addHist(song) {
   LS.set('hist', h.slice(0, 50));
 }
 function renderLib() {
-  state.lists.lib = state.lib.slice().reverse();
+  const all = state.lib.slice().reverse();
+  state.lists.libInst = all.filter((s) => s.kind === 'inst');
+  state.lists.libKs = all.filter((s) => s.kind === 'ks');
+  state.lists.libKd = all.filter((s) => s.kind === 'kd');
+  state.lists.lib = all.filter((s) => !['inst', 'ks', 'kd'].includes(s.kind));
   state.lists.hist = (LS.get('hist', []) || []).slice(0, 30);
-  fill('lib', '#list-lib'); fill('hist', '#list-hist');
+  fill('lib', '#list-lib'); fill('hist', '#list-hist'); fill('libInst', '#list-lib-inst'); fill('libKs', '#list-lib-ks'); fill('libKd', '#list-lib-kd');
+  $('#h-lib-inst').hidden = !state.lists.libInst.length; $('#h-lib-ks').hidden = !state.lists.libKs.length; $('#h-lib-kd').hidden = !state.lists.libKd.length;
   $('#h-hist').hidden = !state.lists.hist.length;
-  $('#h-lib').hidden = !state.lib.length || !state.lists.hist.length;
+  $('#h-lib').hidden = !state.lists.lib.length;
   $('#lib-empty').hidden = state.lib.length > 0 || state.lists.hist.length > 0;
 }
 $('#hist-clear').onclick = () => { LS.set('hist', []); renderLib(); toast('Đã xóa lịch sử nghe', 1500); };
@@ -493,7 +534,7 @@ function openRow(id, l) {
   playIndex(i);
 }
 function toggleLib(id) {
-  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.hist, state.songs);
+  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.libInst, state.lists.libKs, state.lists.libKd, state.lists.hist, state.songs);
   if (inLib(id)) { state.lib = state.lib.filter((s) => s.id !== id); toast('Đã bỏ khỏi thư viện', 1500); }
   else { const s = all.find((x) => x.id === id); if (!s) return; state.lib.push(slim(s)); toast('Đã thêm vào thư viện', 1500); }
   LS.set('lib', state.lib);
@@ -580,7 +621,7 @@ const tvPref = () => LS.get('tv', 'auto');
 function applyTv() {
   const p = tvPref();
   const land = window.matchMedia('(orientation: landscape)').matches;
-  const on = land && (p === 'on' || (p === 'auto' && window.matchMedia('(min-width: 900px)').matches));
+  const on = land && (p === 'on' || (p === 'auto' && window.matchMedia('(min-width: 700px)').matches));
   $('#lv').classList.toggle('tv', on);
   $('#tv-btn').textContent = 'Chế độ TV: ' + (p === 'on' ? 'bật' : p === 'off' ? 'tắt' : 'tự động');
 }
@@ -635,27 +676,48 @@ function showPage(name) {
 }
 $('#tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.dataset.page) showPage(b.dataset.page); });
 $('#ha-play').onclick = () => { if (!state.lists.today.length) return; state.queue = state.lists.today; playIndex(0); };
-$('#ha-shuf').onclick = () => { const l = state.lists.today; if (!l.length) return; state.queue = l; state.shuffle = true; $('#shuffle').classList.add('on'); playIndex(Math.floor(Math.random() * l.length)); };
+$('#ha-shuf').onclick = () => { const l = state.lists.today; if (!l.length) return; state.queue = l; setPmode('shuffle'); playIndex(Math.floor(Math.random() * l.length)); };
 $('#ha-save').onclick = () => { const t = state.lists.today[0]; if (t) toggleLib(t.id); };
 
 /* ---------- Tìm kiếm (kiểu Apple: ô lớn, thẻ thể loại, gợi ý khi gõ, tìm gần đây) ---------- */
-const TILES = [
-  { n: 'Nhạc Việt', c: '#34a853,#176b32', e: '🇻🇳', go: 'vn' },
-  { n: 'Quốc tế', c: '#ff5e8a,#b3144f', e: '🌍', go: 'intl' },
-  { n: 'Karaoke', c: '#ff3b5c,#a30f33', e: '🎤', q: 'karaoke beat chuẩn nhạc việt' },
-  { n: 'Tiệc tùng', c: '#b13a8c,#4e1450', e: '🎉', q: 'nhạc tiệc tùng sôi động remix' },
-  { n: 'Thư giãn', c: '#2aa3c0,#0a4f63', e: '🌊', q: 'nhạc chill thư giãn' },
-  { n: 'Tình yêu', c: '#ff7eb3,#c42a63', e: '💗', q: 'nhạc tình yêu hay nhất' },
-  { n: 'Buồn', c: '#5a6ea0,#1f2740', e: '🌧️', q: 'nhạc buồn tâm trạng' },
-  { n: 'Hứng khởi', c: '#ffa23c,#c4500a', e: '☀️', q: 'nhạc năng lượng tích cực' },
-  { n: 'Tập trung', c: '#7aa03e,#33501a', e: '🎧', q: 'lofi nhạc tập trung học bài' },
-  { n: 'Ballad', c: '#8a68b8,#3a2660', e: '🎹', q: 'ballad việt hay nhất' },
-  { n: 'Rap', c: '#f2c230,#8a5a00', e: '🔥', q: 'rap việt hay nhất' },
-  { n: 'K-Pop', c: '#ff4fa3,#8f1260', e: '💜', q: 'kpop hits mới nhất' },
-  { n: 'EDM', c: '#10c8ff,#0645a8', e: '⚡', q: 'edm hits sôi động' },
-  { n: 'Thập niên 2000', c: '#d08440,#5e3010', e: '📼', q: 'nhạc hit 2000s' },
+const TGROUPS = [
+  { h: 'Hot nhất', kind: 'song', tiles: [
+    { n: 'Nhạc Việt', c: '#34a853,#176b32', e: '🇻🇳', go: 'vn' },
+    { n: 'Quốc tế', c: '#ff5e8a,#b3144f', e: '🌍', go: 'intl' } ] },
+  { h: 'Nhạc không lời', kind: 'inst', tiles: [
+    { n: 'Piano bất hủ', c: '#6f86d6,#2b3a7a', e: '🎹', q: 'piano nhạc không lời bất hủ' },
+    { n: 'Guitar không lời', c: '#d9902f,#7a4210', e: '🎸', q: 'guitar acoustic không lời nhạc xưa' },
+    { n: 'Saxophone', c: '#e0a33a,#8a5a00', e: '🎷', q: 'saxophone hòa tấu nhạc không lời hay nhất' },
+    { n: 'Violin', c: '#a3556b,#4b1d33', e: '🎻', q: 'violin hòa tấu nhạc không lời bất hủ' },
+    { n: 'Hot hiện nay', c: '#ff6a88,#b3124b', e: '🔥', q: 'nhạc không lời piano cover hot nhất hiện nay' },
+    { n: 'Nhạc xưa hòa tấu', c: '#7a8f6a,#33442b', e: '📻', q: 'hòa tấu nhạc vàng bolero không lời' } ] },
+  { h: 'Karaoke hát đơn', kind: 'ks', tiles: [
+    { n: 'Tone nam', c: '#2f8fe0,#0b3f8a', e: '🎤', q: 'karaoke beat tone nam nhạc việt' },
+    { n: 'Tone nữ', c: '#ff5e8a,#a3174a', e: '🎤', q: 'karaoke beat tone nữ nhạc việt' },
+    { n: 'Nhạc trẻ hot', c: '#a65cf0,#4a1b99', e: '✨', q: 'karaoke beat nhạc trẻ hot nhất' },
+    { n: 'Trữ tình, bolero', c: '#c9803a,#6b3a10', e: '🌹', q: 'karaoke beat bolero trữ tình' } ] },
+  { h: 'Karaoke song ca', kind: 'kd', tiles: [
+    { n: 'Song ca nam nữ', c: '#ff7a59,#b3262e', e: '💞', q: 'karaoke song ca nam nữ beat chuẩn' },
+    { n: 'Song ca nhạc trẻ', c: '#10c8ff,#0645a8', e: '👫', q: 'karaoke song ca nhạc trẻ beat' },
+    { n: 'Song ca trữ tình', c: '#8a68b8,#3a2660', e: '🎶', q: 'karaoke song ca bolero trữ tình' } ] },
+  { h: 'Tâm trạng và thể loại', kind: 'song', tiles: [
+    { n: 'Tiệc tùng', c: '#b13a8c,#4e1450', e: '🎉', q: 'nhạc tiệc tùng sôi động remix' },
+    { n: 'Thư giãn', c: '#2aa3c0,#0a4f63', e: '🌊', q: 'nhạc chill thư giãn' },
+    { n: 'Tình yêu', c: '#ff7eb3,#c42a63', e: '💗', q: 'nhạc tình yêu hay nhất' },
+    { n: 'Buồn', c: '#5a6ea0,#1f2740', e: '🌧️', q: 'nhạc buồn tâm trạng' },
+    { n: 'Hứng khởi', c: '#ffa23c,#c4500a', e: '☀️', q: 'nhạc năng lượng tích cực' },
+    { n: 'Tập trung', c: '#7aa03e,#33501a', e: '🎧', q: 'lofi nhạc tập trung học bài' },
+    { n: 'Ballad', c: '#8a68b8,#3a2660', e: '🎹', q: 'ballad việt hay nhất' },
+    { n: 'Rap', c: '#f2c230,#8a5a00', e: '🔥', q: 'rap việt hay nhất' },
+    { n: 'K-Pop', c: '#ff4fa3,#8f1260', e: '💜', q: 'kpop hits mới nhất' },
+    { n: 'EDM', c: '#10c8ff,#0645a8', e: '⚡', q: 'edm hits sôi động' },
+    { n: 'Thập niên 2000', c: '#d08440,#5e3010', e: '📼', q: 'nhạc hit 2000s' } ] },
 ];
-$('#s-tiles').innerHTML = TILES.map((t, i) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${i}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; }).join('');
+const TILES = TGROUPS.flatMap((g) => g.tiles.map((t) => ({ ...t, kind: g.kind })));
+const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; };
+$('#s-tiles').innerHTML = TGROUPS.map((g) => `<h2 class="sec">${esc(g.h)}</h2><div class="tgrid">${g.tiles.map((t) => tileBtn(TILES.find((x) => x.n === t.n))).join('')}</div>`).join('');
+// dải playlist gợi ý ở trang Hôm nay
+$('#today-pl').innerHTML = ['Piano bất hủ', 'Saxophone', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'].map((n) => tileBtn(TILES.find((x) => x.n === n))).join('');
 
 const scope = () => ($('#s-scope .on') || {}).dataset?.s || 'all';
 const recents = () => LS.get('recent', []) || [];
@@ -668,10 +730,11 @@ function renderRecent() {
 }
 // Trạng thái trang: idle (thẻ thể loại) · focus (gần đây) · typing (gợi ý + kết quả) · cat (kết quả thể loại)
 function setSearchState(st) {
+  if (st !== 'cat') state.cat = null;
   const pg = $('#page-search');
   pg.dataset.st = st;
   const typing = st === 'typing', focus = st === 'focus', cat = st === 'cat', idle = st === 'idle';
-  $('#s-tiles').hidden = !idle;
+  $('#s-tiles').hidden = !idle; if (!idle) $('#cat-act').hidden = true;
   $('#s-title').hidden = !idle;
   $('#s-recent').hidden = !focus;
   $('#s-sug').hidden = !typing;
@@ -710,7 +773,7 @@ async function searchOnline(q) {
   if (!key) { st.textContent = 'Chưa cài khóa tìm kiếm YouTube (xem file config.js). Hiện chỉ tìm trong danh sách của app.'; return; }
   st.textContent = 'Đang tìm trên YouTube...';
   try {
-    const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', maxResults: 20, q, key }));
+    const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: 20, q, key }));
     const sj = await sr.json();
     if (!sr.ok) throw new Error(sj.error && sj.error.message || sr.status);
     const ids = sj.items.map((x) => x.id.videoId).filter(Boolean);
@@ -768,17 +831,32 @@ function runSearch(q) {
 }
 let tilesData = null;
 async function loadTiles() { if (tilesData) return tilesData; try { const r = await fetch('data/tiles.json', { cache: 'no-cache' }); tilesData = r.ok ? ((await r.json()).tiles || {}) : {}; } catch { tilesData = {}; } return tilesData; }
+function catFill(t, list) {
+  state.lists.online = list.map((s) => ({ ...s, kind: t.kind }));
+  fill('online', '#list-online'); $('#h-online').hidden = true;
+  const c = state.lists.online.slice(0, 4).map((s) => `<img src="${esc(s.thumb)}" alt="">`).join('');
+  $('#cat-cover').innerHTML = c; $('#cat-cover').hidden = !c;
+  $('#cat-act').hidden = !state.lists.online.length;
+}
 async function openCat(t) {
   if (t.go) { LS.set('region', t.go); renderToday(); showPage('today'); return; }
-  setSearchState('cat'); $('#cat-name').textContent = t.n; $('#cat-head').style.background = `linear-gradient(145deg,${t.c.split(',')[0]},${t.c.split(',')[1]})`;
-  state.lists.local = []; fill('local', '#list-local'); $('#h-local').hidden = true;
+  showPage('search');
+  setSearchState('cat'); $('#cat-name').textContent = t.n; $('#cat-sub').textContent = TGROUPS.find((g) => g.kind === t.kind && g.tiles.some((x) => x.n === t.n)).h;
+  $('#cat-head').style.background = `linear-gradient(145deg,${t.c.split(',')[0]},${t.c.split(',')[1]})`;
+  state.lists.local = []; fill('local', '#list-local'); $('#h-local').hidden = true; $('#cat-act').hidden = true; $('#cat-cover').hidden = true;
+  state.lists.online = []; fill('online', '#list-online');
   window.scrollTo(0, 0);
+  state.cat = t;
   const pre = (await loadTiles())[t.n];
-  if (pre && pre.length) { state.lists.online = pre; fill('online', '#list-online'); $('#h-online').hidden = true; $('#s-status').textContent = ''; return; }
-  $('#s-status').textContent = 'Thẻ này chưa có sẵn bài, đang tìm trên YouTube...';
+  if (pre && pre.length) { $('#s-status').textContent = ''; catFill(t, pre); return; }
+  $('#s-status').textContent = 'Danh sách này chưa được tạo sẵn, đang tìm trên YouTube...';
   await searchOnline(t.q);
+  if (state.cat === t && state.lists.online.length) catFill(t, state.lists.online);
 }
 $('#s-tiles').addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (b) openCat(TILES[+b.dataset.i]); });
+$('#today-pl').addEventListener('click', (e) => { const b = e.target.closest('.tile'); if (b) openCat(TILES[+b.dataset.i]); });
+$('#ca-play').onclick = () => { const l = state.lists.online; if (!l.length) return; state.queue = l; setPmode('all'); playIndex(0); };
+$('#ca-shuf').onclick = () => { const l = state.lists.online; if (!l.length) return; state.queue = l; setPmode('shuffle'); playIndex(Math.floor(Math.random() * l.length)); };
 $('#cat-back').onclick = exitSearch;
 $('#q-x').onclick = exitSearch;
 $('#s-scope').addEventListener('click', (e) => {
