@@ -140,7 +140,10 @@ function playIndex(i) {
   $('#t-all').textContent = fmtTime(song.duration * 1000);
   $('#mini').hidden = false;
   const want = song.kind === 'inst' ? 'disc' : (song.kind === 'ks' || song.kind === 'kd') ? 'video' : LS.get('view', 'lyrics');
+  { const k = song.kind, lv = $('#lv'); lv.classList.toggle('k-pre', k === 'ks' || k === 'kd'); lv.classList.toggle('k-inst', k === 'inst');
+    $('#views [data-v=video] span').textContent = (k === 'ks' || k === 'kd') ? 'Karaoke' : 'Video'; }
   if (view !== want) { view = want; applyView(); }
+  if (want === 'video' && !$('#lv').classList.contains('tv') && !LS.get('rot-hint', 0)) { LS.set('rot-hint', 1); toast('Xoay ngang điện thoại để video karaoke choán cả màn hình', 3500); }
   loadLyrics(song);
   setAccent(song);
   showOffset();
@@ -345,7 +348,7 @@ function leaveBeat() {
 }
 function applyView() {
   const lv = $('#lv');
-  lv.classList.remove('v-lyrics', 'v-disc', 'v-karaoke');
+  lv.classList.remove('v-lyrics', 'v-disc', 'v-karaoke', 'v-video');
   lv.classList.add('v-' + view);
   document.querySelectorAll('#views button').forEach((b) => b.classList.toggle('on', b.dataset.v === view));
   curLine = -2;
@@ -533,8 +536,8 @@ function openRow(id, l) {
   state.queue = list;
   playIndex(i);
 }
-function toggleLib(id) {
-  const all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.libInst, state.lists.libKs, state.lists.libKd, state.lists.hist, state.songs);
+function toggleLib(id, song) {
+  const all = (song ? [song] : []).concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.libInst, state.lists.libKs, state.lists.libKd, state.lists.hist, state.songs);
   if (inLib(id)) { state.lib = state.lib.filter((s) => s.id !== id); toast('Đã bỏ khỏi thư viện', 1500); }
   else { const s = all.find((x) => x.id === id); if (!s) return; state.lib.push(slim(s)); toast('Đã thêm vào thư viện', 1500); }
   LS.set('lib', state.lib);
@@ -926,3 +929,113 @@ loadSongs();
 requestAnimationFrame(frame);
 if (!LS.get('seen')) openSetup();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ---------- v37: nền theo dải màu của ảnh ---------- */
+function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
+const hsl = (h, s, l) => `hsl(${Math.round(h)},${Math.round(s * 100)}%,${Math.round(l * 100)}%)`;
+function palette(src, cb) {
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    try {
+      const N = 24, c = document.createElement('canvas'); c.width = c.height = N;
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, N, N);
+      const d = g.getImageData(0, 0, N, N).data, px = [];
+      for (let i = 0; i < d.length; i += 4) { const [h, s, l] = rgb2hsl(d[i], d[i + 1], d[i + 2]); if (l > .08 && l < .95) px.push({ h, s, l, w: s * (1 - Math.abs(l - .5)) + .05 }); }
+      px.sort((a, b) => b.w - a.w);
+      const out = [];
+      for (const p of px) { if (out.every((o) => Math.min(Math.abs(o.h - p.h), 360 - Math.abs(o.h - p.h)) > 28 || Math.abs(o.l - p.l) > .25)) out.push(p); if (out.length === 4) break; }
+      if (!out.length) return cb(null);
+      while (out.length < 4) { const b = out[out.length % Math.max(1, out.length)]; out.push({ h: (b.h + 24 * out.length) % 360, s: b.s, l: b.l }); }
+      cb(out.map((p) => ({ h: p.h, s: Math.min(.68, Math.max(.3, p.s * 1.05)), l: p.l })));
+    } catch { cb(null); }
+  };
+  img.onerror = () => cb(null);
+  img.src = src;
+}
+function applyPalette(song) {
+  const lv = $('#lv'), root = document.documentElement.style;
+  const src = LS.get('disc-photo', '') || (song && song.thumb) || '';
+  if (!src) return;
+  palette(src, (p) => {
+    if (!p || (state.song && song && state.song.id !== song.id)) return;
+    const set = (k, v) => { lv.style.setProperty(k, v); root.setProperty(k, v); };
+    set('--c0', hsl(p[0].h, .5, .1));
+    set('--c1', hsl(p[0].h, p[0].s, Math.min(.5, Math.max(.3, p[0].l))));
+    set('--c2', hsl(p[1].h, p[1].s, Math.min(.46, Math.max(.26, p[1].l))));
+    set('--c3', hsl(p[2].h, p[2].s, Math.min(.42, Math.max(.22, p[2].l))));
+    set('--c4', hsl(p[3].h, p[3].s, Math.min(.4, Math.max(.2, p[3].l))));
+    set('--acc', hsl(p[0].h, Math.max(.6, p[0].s), .72));
+  });
+}
+{ const _sa = setAccent; setAccent = function (song) { _sa(song); applyPalette(song); }; }
+
+/* ---------- v37: menu ⋯ kiểu Apple Music ---------- */
+const CTX_I = {
+  plus: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M12 7.6v8.8M7.6 12h8.8" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M7.8 12.4l3 3 5.6-6.2" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 15V3.5M7.8 7.6L12 3.4l4.2 4.2M6 11H5a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 5 21h14a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 19 11h-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M3.5 6.5h11M3.5 12h7M3.5 17.5h11M18 9.5v8M14 13.5h8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  person: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  disc: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="7" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8" cy="17" r="2.3" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+};
+let ctxSong = null, ctxFromPlayer = false;
+function closeCtx() { $('#ctx').hidden = $('#ctx-bg').hidden = true; }
+function openCtx(song, anchor, fromPlayer) {
+  if (!song) return;
+  ctxSong = song; ctxFromPlayer = !!fromPlayer;
+  const d = splitTitle(song), isNorm = !song.kind || song.kind === 'song';
+  const lib = inLib(song.id);
+  $('#ctx').innerHTML = `
+    <div class="cx-head"><img src="${esc(song.thumb)}" alt=""><div><b>${esc(d.name || song.title)}</b><span>${esc(d.fromTitle ? d.artist : song.artist)}</span></div></div>
+    <div class="cx-top">
+      <button data-c="lib">${lib ? CTX_I.check : CTX_I.plus}<span>${lib ? 'Đã trong thư viện' : 'Thêm vào thư viện'}</span></button>
+      <button data-c="share">${CTX_I.share}<span>Chia sẻ</span></button>
+    </div>
+    <div class="cx-list">
+      <button data-c="queue">${CTX_I.list}<span>Thêm vào hàng chờ karaoke</span></button>
+      ${isNorm ? `<button data-c="kara">${CTX_I.mic}<span>Hát karaoke bài này</span></button>` : ''}
+      <button data-c="artist">${CTX_I.person}<span>Đi tới nghệ sĩ<small>${esc(d.fromTitle ? d.artist : song.artist)}</small></span></button>
+      ${fromPlayer ? `<button data-c="disc">${CTX_I.disc}<span>Ảnh đĩa & cài đặt phát</span></button>` : ''}
+    </div>`;
+  $('#ctx').hidden = $('#ctx-bg').hidden = false;
+  const W = innerWidth, H = innerHeight, cx = $('#ctx'), w = Math.min(330, W - 24);
+  cx.style.width = w + 'px';
+  const r = anchor ? anchor.getBoundingClientRect() : { right: W - 16, bottom: H / 2, top: H / 2 };
+  const hh = cx.offsetHeight;
+  let top = r.bottom + 8; if (top + hh > H - 12) top = Math.max(12, r.top - hh - 8);
+  cx.style.top = top + 'px'; cx.style.left = Math.max(12, Math.min(W - w - 12, r.right - w)) + 'px';
+}
+$('#ctx-bg').onclick = closeCtx;
+$('#ctx').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b || !ctxSong) return;
+  const song = ctxSong, act = b.dataset.c, d = splitTitle(song);
+  closeCtx();
+  if (act === 'lib') toggleLib(song.id, song);
+  else if (act === 'queue') addParty(song.id);
+  else if (act === 'share') {
+    const url = 'https://youtu.be/' + song.id, title = (d.name || song.title) + ' – ' + (d.fromTitle ? d.artist : song.artist);
+    try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('Đã chép liên kết', 1500); } } catch {}
+  } else if (act === 'artist') {
+    const a = d.fromTitle ? d.artist : song.artist;
+    closeLyrics(); showPage('search'); runSearch(a);
+  } else if (act === 'kara') {
+    if (!state.song || state.song.id !== song.id) { state.queue = [song]; state.lists.__ctx = state.queue; playIndex(0); }
+    view = 'karaoke'; LS.set('view', 'karaoke'); applyView(); openLyrics(); if (state.song) useBeat(state.song, Math.max(0, pos() / 1000));
+  } else if (act === 'disc') toggleSheet(true);
+});
+// nút ⋯ trên trình phát mở menu mới (cài đặt cũ nằm trong mục "Ảnh đĩa & cài đặt phát")
+$('#more-btn').onclick = () => openCtx(state.song, $('#more-btn'), true);
+// nhấn giữ một hàng bài hát = mở menu
+{
+  let t = null, sx = 0, sy = 0, held = false;
+  const clr = () => { clearTimeout(t); t = null; };
+  document.addEventListener('touchstart', (e) => { const r = e.target.closest('.row'); if (!r || e.target.closest('button')) return; held = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+    t = setTimeout(() => { held = true; const id = r.dataset.id, all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.libInst, state.lists.libKs, state.lists.libKd, state.lists.hist, state.songs);
+      const s = all.find((x) => x && x.id === id); if (s) { try { navigator.vibrate && navigator.vibrate(12); } catch {} openCtx(s, r, false); } }, 480); }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (t && (Math.abs(e.touches[0].clientX - sx) > 8 || Math.abs(e.touches[0].clientY - sy) > 8)) clr(); }, { passive: true });
+  document.addEventListener('touchend', clr, { passive: true });
+  document.addEventListener('click', (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
+}
+{ const _rd = refreshDisc; refreshDisc = function () { _rd(); try { applyPalette(state.song); } catch {} }; }
