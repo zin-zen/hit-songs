@@ -14,7 +14,7 @@ async function chart(region, withCat) {
     artist: x.snippet.channelTitle.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim(),
     thumb: (x.snippet.thumbnails.medium || x.snippet.thumbnails.default || {}).url || '',
     likes: Number(x.statistics.likeCount || 0), duration: sec(x.contentDetails.duration), published: x.snippet.publishedAt,
-  })).filter((x) => x.duration >= 90 && x.duration <= 540);
+  })).filter((x) => x.duration >= 120 && x.duration <= 400 && !/mashup|liên khúc|lien khuc|nhạc lộn xộn|tổng hợp|playlist|compilation|nonstop|full album|\b\d+\s?k\b.*nhạc|top \d+|\d+ bài/i.test(x.title));
 }
 let old = { tiles: {}, stamps: {} };
 try { old = JSON.parse(await readFile('data/tiles.json', 'utf8')); old.stamps = old.stamps || {}; } catch {}
