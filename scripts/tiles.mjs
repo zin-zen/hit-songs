@@ -70,4 +70,4 @@ for (const [name, o] of Object.entries(TILES)) {
 }
 if (!Object.keys(out).length) { console.error('Không lấy được thẻ nào, giữ nguyên file cũ.'); process.exit(1); }
 await mkdir('data', { recursive: true });
-await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out, stamps }));
+await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out, stamps, idmap: old.idmap }));

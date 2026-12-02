@@ -694,7 +694,8 @@ const TGROUPS = [
     { n: 'Hợp gu bạn', c: '#ff6b6b,#7a1fa2', e: '✨', q: 'nhạc trending hiện nay', me: 1 },
     { n: 'Trend Việt Nam', c: '#ff5a5f,#a3121f', e: '🔥', q: 'nhạc trẻ việt đang trend' },
     { n: 'Trend thế giới', c: '#5b8def,#2a2a8a', e: '🌍', q: 'trending music worldwide' },
-    { n: 'Đang lên', c: '#22c28e,#0b5a52', e: '🚀', q: 'new viral songs' } ] },
+    { n: 'Đang lên', c: '#22c28e,#0b5a52', e: '🚀', q: 'new viral songs' },
+    { n: 'Gu của nhà mình', c: '#f5a524,#b4540a', e: '💛', q: 'new songs' } ] },
   { h: 'Hot nhất', kind: 'song', tiles: [
     { n: 'Nhạc Việt', c: '#34a853,#176b32', e: '🇻🇳', go: 'vn' },
     { n: 'Quốc tế', c: '#ff5e8a,#b3144f', e: '🌍', go: 'intl' } ] },
@@ -731,7 +732,7 @@ const TILES = TGROUPS.flatMap((g) => g.tiles.map((t) => ({ ...t, kind: g.kind })
 const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; };
 $('#s-tiles').innerHTML = TGROUPS.map((g) => `<h2 class="sec">${esc(g.h)}</h2><div class="tgrid">${g.tiles.map((t) => tileBtn(TILES.find((x) => x.n === t.n))).join('')}</div>`).join('');
 // dải playlist gợi ý ở trang Hôm nay
-const PL_BASE = ['Hợp gu bạn', 'Trend Việt Nam', 'Trend thế giới', 'Đang lên', 'Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
+const PL_BASE = ['Hợp gu bạn', 'Gu của nhà mình', 'Trend Việt Nam', 'Trend thế giới', 'Đang lên', 'Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
 function renderTodayPl() {
   const sc = { inst: 0, ks: 0, kd: 0, song: 0 };
   (LS.get('hist', []) || []).concat(LS.get('lib', []) || []).forEach((x) => { sc[x.kind && sc[x.kind] !== undefined ? x.kind : 'song']++; });

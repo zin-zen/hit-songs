@@ -1,36 +1,61 @@
-// Lấy bảng nhạc đang trend thật của YouTube (mỗi vùng chỉ tốn ~1 lượt) và ghi vào data/tiles.json.
+// Bảng nhạc trend lấy từ nhiều nguồn ngoài YouTube (Apple Music charts + iTunes), ghi vào data/tiles.json.
+// YouTube chỉ dùng để tìm video phát cho từng bài (kết quả nhớ trong data/idmap.json nên rất ít tốn lượt).
 import { writeFile, readFile, mkdir } from 'node:fs/promises';
 const KEY = process.env.YOUTUBE_API_KEY;
-if (!KEY) { console.error('Thiếu YOUTUBE_API_KEY'); process.exit(1); }
 const API = 'https://www.googleapis.com/youtube/v3';
 const sec = (iso = '') => { const m = iso.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/); return m ? (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0) : 0; };
-async function chart(region, withCat) {
-  const p = new URLSearchParams({ part: 'snippet,statistics,contentDetails,status', chart: 'mostPopular', regionCode: region, maxResults: '50', key: KEY });
-  if (withCat) p.set('videoCategoryId', '10');
-  const r = await fetch(`${API}/videos?${p}`); const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || r.status);
-  return (j.items || []).filter((x) => x.status && x.status.embeddable).map((x) => ({
-    id: x.id, title: x.snippet.title,
-    artist: x.snippet.channelTitle.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim(),
-    thumb: (x.snippet.thumbnails.medium || x.snippet.thumbnails.default || {}).url || '',
-    likes: Number(x.statistics.likeCount || 0), duration: sec(x.contentDetails.duration), published: x.snippet.publishedAt,
-  })).filter((x) => x.duration >= 120 && x.duration <= 400 && !/mashup|liên khúc|lien khuc|nhạc lộn xộn|tổng hợp|playlist|compilation|nonstop|full album|\b\d+\s?k\b.*nhạc|top \d+|\d+ bài/i.test(x.title));
-}
-let old = { tiles: {}, stamps: {} };
-try { old = JSON.parse(await readFile('data/tiles.json', 'utf8')); old.stamps = old.stamps || {}; } catch {}
-const out = { ...old.tiles }, stamps = { ...old.stamps };
-const REG = { 'Trend Việt Nam': 'VN', 'Trend thế giới': 'US' };
-const got = {};
-for (const [name, rc] of Object.entries(REG)) {
+const BAD = /mashup|liên khúc|tổng hợp|playlist|compilation|nonstop|full album|karaoke|beat|instrumental|reaction|shorts|teaser|behind/i;
+const rj = async (u) => { const r = await fetch(u, { headers: { 'user-agent': 'Hit1M/1.0' } }); if (!r.ok) throw new Error(u.split('?')[0] + ' ' + r.status); return r.json(); };
+const rd = async (f, d) => { try { return JSON.parse(await readFile(f, 'utf8')); } catch { return d; } };
+const key = (a, n) => (a + '|' + n).toLowerCase().replace(/\s+/g, ' ').trim();
+
+// 1) Nguồn bảng xếp hạng
+const apple = async (cc, n = 50) => (await rj(`https://rss.marketingtools.apple.com/api/v2/${cc}/music/most-played/${n}/songs.json`)).feed.results
+  .map((x, i) => ({ name: x.name, artist: x.artistName, rank: i, released: x.releaseDate || '' }));
+const itunes = async (artist, cc) => {
+  const j = await rj(`https://itunes.apple.com/search?${new URLSearchParams({ term: artist, entity: 'song', attribute: 'artistTerm', country: cc, limit: '12' })}`);
+  return (j.results || []).filter((x) => x.trackName && x.artistName).map((x) => ({ name: x.trackName, artist: x.artistName, released: (x.releaseDate || '').slice(0, 10), rank: 99 }));
+};
+const src = {};
+for (const [name, cc] of [['Trend Việt Nam', 'vn'], ['Trend thế giới', 'us']]) { try { src[name] = await apple(cc); console.log(name, 'Apple', src[name].length); } catch (e) { console.warn(name, e.message); } }
+const taste = (await rd('data/artists.json', [])).map((s) => s.toLowerCase());
+const mine = [];
+for (const a of taste.slice(0, 25)) { try { mine.push(...(await itunes(a, 'vn')).filter((s) => s.artist.toLowerCase().includes(a.split(' - ')[0].toLowerCase()))); } catch (e) { console.warn(a, e.message); } }
+const cut = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+const uniq = (l) => { const s = new Set(); return l.filter((x) => { const k = key(x.artist, x.name); return !s.has(k) && s.add(k); }); };
+const fromChart = (src['Trend Việt Nam'] || []).filter((s) => taste.some((a) => s.artist.toLowerCase().includes(a.split(' - ')[0])));
+const likeYou = uniq([...fromChart, ...mine.filter((s) => s.released >= cut).sort((a, b) => b.released.localeCompare(a.released))]).slice(0, 40);
+const rising = uniq((src['Trend Việt Nam'] || []).filter((s) => s.released >= new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10))).slice(0, 30);
+const want = { 'Trend Việt Nam': (src['Trend Việt Nam'] || []).slice(0, 40), 'Trend thế giới': (src['Trend thế giới'] || []).slice(0, 40), 'Đang lên': rising, 'Gu của nhà mình': likeYou };
+
+// 2) Tìm video YouTube cho từng bài (có nhớ lại)
+const old = await rd('data/tiles.json', { tiles: {}, stamps: {} });
+const idmap = old.idmap || {};
+let budget = 30, dead = !KEY;
+async function yt(path, p) { const r = await fetch(`${API}/${path}?${new URLSearchParams({ ...p, key: KEY })}`); const j = await r.json(); if (!r.ok) { const e = new Error((j.error && j.error.message) || r.status); e.quota = r.status === 403; throw e; } return j; }
+async function resolve(s) {
+  const k = key(s.artist, s.name), hit = idmap[k];
+  if (hit !== undefined && (hit || Date.now() - (idmap[k + '#t'] || 0) < 3 * 864e5)) return hit || null;
+  if (dead || budget <= 0) return null;
+  budget--;
   try {
-    let l = await chart(rc, true); if (l.length < 8) l = await chart(rc, false);
-    if (l.length) { out[name] = l.slice(0, 40); stamps[name] = new Date().toISOString(); got[name] = l; console.log(name, l.length); }
-  } catch (e) { console.warn(name, 'lỗi:', e.message); }
+    const r = await yt('search', { part: 'snippet', type: 'video', videoCategoryId: '10', maxResults: '5', q: `${s.artist} ${s.name} official` });
+    const ids = (r.items || []).map((x) => x.id.videoId).join(','); if (!ids) { idmap[k] = 0; idmap[k + '#t'] = Date.now(); return null; }
+    const v = await yt('videos', { part: 'snippet,contentDetails,status,statistics', id: ids });
+    const first = s.name.toLowerCase().replace(/\(.*?\)/g, '').trim().slice(0, 6);
+    const ok = (v.items || []).filter((x) => x.status.embeddable && !BAD.test(x.snippet.title) && sec(x.contentDetails.duration) >= 100 && sec(x.contentDetails.duration) <= 420);
+    const best = ok.find((x) => x.snippet.title.toLowerCase().includes(first)) || null;
+    if (best) { idmap[k] = { id: best.id, d: sec(best.contentDetails.duration), l: Number(best.statistics.likeCount || 0), p: best.snippet.publishedAt }; return idmap[k]; }
+    idmap[k] = 0; idmap[k + '#t'] = Date.now(); return null;
+  } catch (e) { if (e.quota) dead = true; console.warn('tìm video lỗi:', e.message); return null; }
 }
-// Đang lên: bài mới ra trong 3 tuần gần đây nhưng đã lọt bảng trend
-const cut = Date.now() - 21 * 864e5, seen = new Set(), rising = [];
-for (const l of Object.values(got)) for (const s of l) if (!seen.has(s.id) && Date.parse(s.published) > cut) { seen.add(s.id); rising.push(s); }
-if (rising.length) { out['Đang lên'] = rising.sort((a, b) => b.likes - a.likes).slice(0, 30); stamps['Đang lên'] = new Date().toISOString(); console.log('Đang lên', rising.length); }
-if (!Object.keys(got).length) { console.error('Không lấy được bảng trend nào'); process.exit(1); }
+const out = { ...old.tiles }, stamps = { ...(old.stamps || {}) }; let any = 0;
+for (const [name, list] of Object.entries(want)) {
+  const items = [];
+  for (const s of list) { const m = await resolve(s); if (m) items.push({ id: m.id, title: `${s.artist} - ${s.name}`, artist: s.artist, thumb: `https://i.ytimg.com/vi/${m.id}/mqdefault.jpg`, likes: m.l || 0, duration: m.d || 0, published: m.p || s.released }); }
+  if (items.length >= 5 || (items.length && !out[name])) { out[name] = items; stamps[name] = new Date().toISOString(); any++; console.log(name, items.length, '/', list.length); }
+  else console.log(name, 'chưa đủ bài đã tìm được video (' + items.length + '/' + list.length + '), giữ bản cũ; chạy lại sau để tìm tiếp');
+}
 await mkdir('data', { recursive: true });
-await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out, stamps }));
+if (!any && !Object.values(want).some((l) => l.length)) { console.error('Không lấy được bảng nào'); process.exit(1); }
+await writeFile('data/tiles.json', JSON.stringify({ updatedAt: new Date().toISOString(), tiles: out, stamps, idmap }));
