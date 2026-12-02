@@ -890,7 +890,8 @@ function forYou(td) {
   const art = new Map(); mine.forEach((s) => { const a = normalize(s.artist || ''); if (a) art.set(a, (art.get(a) || 0) + 1); });
   const heard = new Set(mine.map((s) => s.id));
   const pool = []; const seen = new Set();
-  ['Trend Việt Nam', 'Trend thế giới', 'Đang lên'].forEach((k) => (td[k] || []).forEach((s, i) => { if (!seen.has(s.id)) { seen.add(s.id); pool.push({ s, rank: i }); } }));
+  ['Gu của nhà mình', 'Trend Việt Nam', 'Đang lên'].forEach((k) => (td[k] || []).forEach((s, i) => { if (!seen.has(s.id)) { seen.add(s.id); pool.push({ s, rank: i }); } }));
+  (td['Trend thế giới'] || []).forEach((s, i) => { if (!seen.has(s.id) && art.has(normalize(s.artist || ''))) { seen.add(s.id); pool.push({ s, rank: i }); } });
   const pref = (LS.get('hist', []) || []).slice(0, 20).map((s) => s.kind).filter(Boolean);
   const sc = ({ s, rank }) => (art.get(normalize(s.artist || '')) || 0) * 10 + (heard.has(s.id) ? -3 : 0) + (30 - rank) / 10 + (s.likes > 1e5 ? 0.5 : 0);
   return pool.sort((a, b) => sc(b) - sc(a)).slice(0, 30).map((x) => x.s);
