@@ -26,7 +26,7 @@ const uniq = (l) => { const s = new Set(); return l.filter((x) => { const k = ke
 const fromChart = (src['Trend Việt Nam'] || []).filter((s) => taste.some((a) => s.artist.toLowerCase().includes(a.split(' - ')[0])));
 const likeYou = uniq([...fromChart, ...mine.filter((s) => s.released >= cut).sort((a, b) => b.released.localeCompare(a.released))]).slice(0, 40);
 const rising = uniq((src['Trend Việt Nam'] || []).filter((s) => s.released >= new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10))).slice(0, 30);
-const want = { 'Trend Việt Nam': (src['Trend Việt Nam'] || []).slice(0, 40), 'Trend thế giới': (src['Trend thế giới'] || []).slice(0, 40), 'Đang lên': rising, 'Gu của nhà mình': likeYou };
+const want = { 'Gu của nhà mình': likeYou, 'Trend Việt Nam': (src['Trend Việt Nam'] || []).slice(0, 40), 'Đang lên': rising, 'Trend thế giới': (src['Trend thế giới'] || []).slice(0, 30) };
 
 // 2) Tìm video YouTube cho từng bài (có nhớ lại)
 const old = await rd('data/tiles.json', { tiles: {}, stamps: {} });
@@ -51,6 +51,7 @@ async function resolve(s) {
 }
 const out = { ...old.tiles }, stamps = { ...(old.stamps || {}) }; let any = 0;
 for (const [name, list] of Object.entries(want)) {
+  budget = 10; // mỗi bảng được tìm tối đa 10 bài mỗi lần chạy, để bảng nào cũng đầy dần
   const items = [];
   for (const s of list) { const m = await resolve(s); if (m) items.push({ id: m.id, title: `${s.artist} - ${s.name}`, artist: s.artist, thumb: `https://i.ytimg.com/vi/${m.id}/mqdefault.jpg`, likes: m.l || 0, duration: m.d || 0, published: m.p || s.released }); }
   if (items.length >= 5 || (items.length && !out[name])) { out[name] = items; stamps[name] = new Date().toISOString(); any++; console.log(name, items.length, '/', list.length); }
