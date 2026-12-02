@@ -590,3 +590,31 @@ body.lv-open #pages, body.lv-open #tabbar { visibility: hidden; }
 #lv.tv.v-video #lv-close { position: absolute; top: 50%; left: 8px; right: auto; transform: translateY(-50%); margin: 0; width: 36px; height: 36px; background: rgba(0,0,0,.45) !important; border-radius: 50%; z-index: 5; pointer-events: auto; }
 #lv.tv.v-video #lv-close::after { display: none; }
 #lv.tv.v-video #lv-close svg { display: block !important; width: 18px; height: 18px; margin: auto; }
+
+/* v45: thu âm */
+#rec-btn { position: absolute; right: 16px; top: 74px; z-index: 6; display: flex; align-items: center; gap: 7px; padding: 8px 14px 8px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.28); background: rgba(0,0,0,.38); color: #fff; font: 600 14px/1 system-ui, sans-serif; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+#rec-btn[hidden] { display: none; }
+#rec-btn i { width: 12px; height: 12px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 0 3px rgba(255,69,58,.28); }
+#rec-btn.on { background: rgba(255,69,58,.28); border-color: #ff453a; }
+#rec-btn.on i { animation: recp 1s ease-in-out infinite; border-radius: 3px; }
+@keyframes recp { 50% { opacity: .35; } }
+#lv.tv #rec-btn { top: 12px; right: 64px; }
+.rec-row { display: flex; align-items: center; gap: 8px; padding: 11px 14px; border-bottom: 1px solid rgba(128,128,128,.18); }
+.rec-i { flex: 1; min-width: 0; } .rec-i b { display: block; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rec-i span { font-size: 13px; opacity: .6; }
+.rec-row button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(128,128,128,.16); font-size: 16px; }
+
+/* v46: hồ sơ, tổng kết, chia sẻ */
+.lt { display: flex; align-items: center; justify-content: space-between; }
+.lt-act { display: flex; gap: 8px; }
+.lt-act button { border: 0; border-radius: 999px; padding: 8px 13px; font: 600 14px/1 system-ui, sans-serif; background: rgba(128,128,128,.16); color: inherit; }
+.lt-act #wrap-btn { background: linear-gradient(135deg, #ff6b81, #a855f7); color: #fff; }
+#ctx .ck { display: flex; align-items: center; gap: 14px; padding: 14px 8px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 17px; }
+#ctx .ck input { width: 24px; height: 24px; accent-color: #ff6b81; flex: none; }
+#ctx .ck span { flex: 1; } #ctx .ck small { display: block; font-size: 13px; opacity: .6; margin-top: 2px; }
+#ctx .ck .ph { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+#ctx .cx-list > button[data-sh], #ctx .cx-list > button[data-rc="go"] { justify-content: center; margin-top: 8px; background: #ff6b81; border-radius: 16px; font-weight: 700; }
+#ctx .cx-list > button[data-rc="no"] { justify-content: center; opacity: .75; }
+#wrap-o { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.8); display: flex; align-items: center; justify-content: center; padding: 18px; }
+.wrap-box { max-width: 420px; width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.wrap-box img { width: 100%; max-height: 68vh; object-fit: contain; border-radius: 22px; }
+.wrap-act { display: flex; gap: 10px; } .wrap-act button { flex: 1; border: 0; border-radius: 16px; padding: 14px; font: 700 17px system-ui, sans-serif; background: rgba(255,255,255,.16); color: #fff; } .wrap-act #wrap-share { background: #ff6b81; }

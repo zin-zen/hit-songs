@@ -690,6 +690,11 @@ $('#ha-save').onclick = () => { const t = state.lists.today[0]; if (t) toggleLib
 
 /* ---------- Tìm kiếm (kiểu Apple: ô lớn, thẻ thể loại, gợi ý khi gõ, tìm gần đây) ---------- */
 const TGROUPS = [
+  { h: 'Đang trend', kind: 'song', tiles: [
+    { n: 'Hợp gu bạn', c: '#ff6b6b,#7a1fa2', e: '✨', q: 'nhạc trending hiện nay', me: 1 },
+    { n: 'Trend Việt Nam', c: '#ff5a5f,#a3121f', e: '🔥', q: 'nhạc trẻ việt đang trend' },
+    { n: 'Trend thế giới', c: '#5b8def,#2a2a8a', e: '🌍', q: 'trending music worldwide' },
+    { n: 'Đang lên', c: '#22c28e,#0b5a52', e: '🚀', q: 'new viral songs' } ] },
   { h: 'Hot nhất', kind: 'song', tiles: [
     { n: 'Nhạc Việt', c: '#34a853,#176b32', e: '🇻🇳', go: 'vn' },
     { n: 'Quốc tế', c: '#ff5e8a,#b3144f', e: '🌍', go: 'intl' } ] },
@@ -726,7 +731,7 @@ const TILES = TGROUPS.flatMap((g) => g.tiles.map((t) => ({ ...t, kind: g.kind })
 const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; };
 $('#s-tiles').innerHTML = TGROUPS.map((g) => `<h2 class="sec">${esc(g.h)}</h2><div class="tgrid">${g.tiles.map((t) => tileBtn(TILES.find((x) => x.n === t.n))).join('')}</div>`).join('');
 // dải playlist gợi ý ở trang Hôm nay
-const PL_BASE = ['Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
+const PL_BASE = ['Hợp gu bạn', 'Trend Việt Nam', 'Trend thế giới', 'Đang lên', 'Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
 function renderTodayPl() {
   const sc = { inst: 0, ks: 0, kd: 0, song: 0 };
   (LS.get('hist', []) || []).concat(LS.get('lib', []) || []).forEach((x) => { sc[x.kind && sc[x.kind] !== undefined ? x.kind : 'song']++; });
@@ -877,6 +882,18 @@ function catFill(t, list) {
   $('#cat-cover').innerHTML = c; $('#cat-cover').hidden = !c;
   $('#cat-act').hidden = !state.lists.online.length;
 }
+
+// "Hợp gu bạn": xếp các bài đang trend theo nghệ sĩ/từ khóa trong thư viện và lịch sử nghe của chính bạn (tính trên máy, không tốn lượt)
+function forYou(td) {
+  const mine = state.lib.concat(LS.get('hist', []) || []);
+  const art = new Map(); mine.forEach((s) => { const a = normalize(s.artist || ''); if (a) art.set(a, (art.get(a) || 0) + 1); });
+  const heard = new Set(mine.map((s) => s.id));
+  const pool = []; const seen = new Set();
+  ['Trend Việt Nam', 'Trend thế giới', 'Đang lên'].forEach((k) => (td[k] || []).forEach((s, i) => { if (!seen.has(s.id)) { seen.add(s.id); pool.push({ s, rank: i }); } }));
+  const pref = (LS.get('hist', []) || []).slice(0, 20).map((s) => s.kind).filter(Boolean);
+  const sc = ({ s, rank }) => (art.get(normalize(s.artist || '')) || 0) * 10 + (heard.has(s.id) ? -3 : 0) + (30 - rank) / 10 + (s.likes > 1e5 ? 0.5 : 0);
+  return pool.sort((a, b) => sc(b) - sc(a)).slice(0, 30).map((x) => x.s);
+}
 async function openCat(t) {
   if (t.go) { LS.set('region', t.go); renderToday(); showPage('today'); return; }
   showPage('search');
@@ -886,7 +903,8 @@ async function openCat(t) {
   state.lists.online = []; fill('online', '#list-online');
   window.scrollTo(0, 0);
   state.cat = t;
-  const pre = (await loadTiles())[t.n];
+  let pre = (await loadTiles())[t.n];
+  if (t.me) pre = forYou(await loadTiles());
   if (pre && pre.length) { $('#s-status').textContent = ''; catFill(t, pre); return; }
   $('#s-status').textContent = 'Danh sách này chưa được tạo sẵn, đang tìm trên YouTube...';
   await searchOnline(t.q);
@@ -1077,10 +1095,10 @@ $('#bk-save').onclick = async () => {
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   try {
     const f = new File([blob], name, { type: 'application/json' });
-    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sao lưu Hit 1M' }); toast('Đã tạo file sao lưu', 2000); return; }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'Sao lưu Hit 1M' }); LS.set('bk-last', Date.now()); toast('Đã tạo file sao lưu', 2000); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-  toast('Đã tải file sao lưu', 2000);
+  LS.set('bk-last', Date.now()); toast('Đã tải file sao lưu', 2000);
 };
 $('#bk-file').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1100,3 +1118,195 @@ $('#bk-file').onchange = async (e) => {
     setTimeout(() => location.reload(), 1200);
   } catch { toast('File không đúng, không nạp được', 3000); }
 };
+
+/* ---------- v42: bảo vệ dữ liệu ---------- */
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+$('#bk-hist').onclick = () => {
+  const cur = LS.get('lib', []) || [], ids = new Set(cur.map((s) => s.id));
+  const add = (LS.get('hist', []) || []).filter((s) => s && s.id && !ids.has(s.id));
+  if (!add.length) { toast('Lịch sử đã nằm hết trong thư viện', 2200); return; }
+  LS.set('lib', cur.concat(add)); toast('Đã thêm ' + add.length + ' bài vào thư viện. Đang tải lại...', 2200); setTimeout(() => location.reload(), 1200);
+};
+// nhắc sao lưu mỗi 7 ngày khi thư viện có bài
+setTimeout(() => {
+  try {
+    const last = LS.get('bk-last', 0), n = (LS.get('lib', []) || []).length;
+    if (n >= 3 && Date.now() - last > 7 * 864e5) { toast('Nhớ sao lưu thư viện: ⋯ → Ảnh đĩa & cài đặt phát → Lưu thư viện ra file', 6000); LS.set('bk-last', Date.now()); }
+    if (!last) LS.set('bk-last', Date.now());
+  } catch {}
+}, 6000);
+
+/* ---------- v45: thu âm giọng hát ---------- */
+const RDB = () => new Promise((ok, no) => { const q = indexedDB.open('hit1m', 1); q.onupgradeneeded = () => q.result.createObjectStore('rec', { keyPath: 'id', autoIncrement: true }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+const rdb = async (mode, fn) => { const db = await RDB(); return new Promise((ok, no) => { const tx = db.transaction('rec', mode), st = tx.objectStore('rec'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); };
+let recM = null, recChunks = [], recT0 = 0, recTick = null, recStream = null, recSong = null;
+const mmss = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function recUi() {
+  const b = $('#rec-btn'), on = !!recM;
+  b.classList.toggle('on', on);
+  b.querySelector('span').textContent = on ? mmss((Date.now() - recT0) / 1000) : 'Thu';
+}
+async function recStart() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('Máy này chưa hỗ trợ thu âm', 3000); return; }
+  try {
+    // tắt khử vọng để thu được cả tiếng beat phát ra loa lẫn giọng hát
+    recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  } catch { toast('Chưa được cấp quyền micro. Vào Cài đặt → Safari → Micro để cho phép.', 4500); return; }
+  const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((m) => MediaRecorder.isTypeSupported(m)) || '';
+  recChunks = []; recM = new MediaRecorder(recStream, mime ? { mimeType: mime } : undefined); recSong = state.song;
+  recM.ondataavailable = (e) => e.data && e.data.size && recChunks.push(e.data);
+  recM.onstop = async () => {
+    const dur = (Date.now() - recT0) / 1000, type = recM.mimeType || mime || 'audio/mp4';
+    recStream.getTracks().forEach((t) => t.stop()); clearInterval(recTick); recM = null; recUi();
+    if (dur < 2) { toast('Bản thu quá ngắn', 1800); return; }
+    const d = recSong ? splitTitle(recSong) : { name: 'Bản thu', artist: '' };
+    try { await rdb('readwrite', (st) => st.add({ title: (d.name || (recSong && recSong.title) || 'Bản thu'), artist: recSong ? (d.fromTitle ? d.artist : recSong.artist) : '', at: Date.now(), dur, type, blob: new Blob(recChunks, { type }) })); toast('Đã lưu bản thu trong Thư viện → Bản thu của tôi', 3500); renderRec(); }
+    catch { toast('Không lưu được bản thu (hết dung lượng?)', 3500); }
+  };
+  recT0 = Date.now(); recM.start(1000); recTick = setInterval(recUi, 500); recUi();
+}
+$('#rec-btn').onclick = () => { if (recM) recM.stop(); else recStart(); };
+// chỉ hiện nút thu ở chế độ Karaoke (cả bản của app lẫn video karaoke làm sẵn)
+function recVis() { const lv = $('#lv'); $('#rec-btn').hidden = !(lv.classList.contains('v-karaoke') || lv.classList.contains('v-video')) && !recM; }
+{ const _av = applyView; applyView = function () { _av(); recVis(); }; }
+let recAudio = null;
+async function renderRec() {
+  let all = []; try { all = await rdb('readonly', (st) => st.getAll()); } catch {}
+  all.sort((a, b) => b.at - a.at);
+  $('#h-rec').hidden = !all.length;
+  $('#list-rec').innerHTML = all.map((r) => `<div class="rec-row" data-id="${r.id}"><div class="rec-i"><b>${esc(r.title)}</b><span>${esc(r.artist ? r.artist + ' · ' : '')}${new Date(r.at).toLocaleDateString('vi-VN')} · ${mmss(r.dur)}</span></div><button data-a="play" aria-label="Nghe lại">▶</button><button data-a="share" aria-label="Chia sẻ">⤴</button><button data-a="del" aria-label="Xóa">✕</button></div>`).join('');
+}
+$('#list-rec').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const id = +b.closest('.rec-row').dataset.id, r = await rdb('readonly', (st) => st.get(id)); if (!r) return;
+  if (b.dataset.a === 'play') {
+    try { if (recAudio) { recAudio.pause(); URL.revokeObjectURL(recAudio.src); } } catch {}
+    try { yt && yt.pauseVideo(); } catch {}
+    recAudio = new Audio(URL.createObjectURL(r.blob)); recAudio.play().catch(() => toast('Không phát được bản thu', 2500));
+  } else if (b.dataset.a === 'share') {
+    const ext = /webm/.test(r.type) ? 'webm' : 'm4a', f = new File([r.blob], (r.title || 'ban-thu') + '.' + ext, { type: r.type });
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: r.title }); else toast('Máy này chưa chia sẻ được file', 2500); } catch {}
+  } else if (b.dataset.a === 'del') {
+    if (!confirm('Xóa bản thu này?')) return;
+    await rdb('readwrite', (st) => st.delete(id)); renderRec();
+  }
+});
+renderRec();
+
+/* ---------- v46: người nghe (hồ sơ), tổng kết năm, chia sẻ link có chọn ---------- */
+const PFK = ['lib', 'hist', 'stats'];
+const profiles = () => { const p = LS.get('profiles', null); return Array.isArray(p) && p.length ? p : [{ id: 'p1', name: 'Tôi' }]; };
+const curPf = () => { const id = LS.get('profile', 'p1'); return profiles().find((x) => x.id === id) || profiles()[0]; };
+function switchProfile(id) {
+  const cur = curPf(); if (cur.id === id) return;
+  PFK.forEach((k) => LS.set(`pf:${cur.id}:${k}`, LS.get(k, k === 'stats' ? {} : [])));
+  PFK.forEach((k) => LS.set(k, LS.get(`pf:${id}:${k}`, k === 'stats' ? {} : [])));
+  LS.set('profile', id); LS.set('who', (profiles().find((x) => x.id === id) || {}).name || '');
+  location.reload();
+}
+function pfLabel() { $('#pf-btn span').textContent = curPf().name; }
+pfLabel();
+function menuHtml(inner) { $('#ctx').innerHTML = inner; $('#ctx').hidden = $('#ctx-bg').hidden = false; $('#ctx').style.width = Math.min(340, innerWidth - 24) + 'px'; $('#ctx').style.left = Math.max(12, (innerWidth - Math.min(340, innerWidth - 24)) / 2) + 'px'; $('#ctx').style.top = Math.max(12, innerHeight * 0.18) + 'px'; $('#ctx').style.zIndex = 300; $('#ctx-bg').style.zIndex = 299; ctxSong = null; }
+$('#pf-btn').onclick = () => {
+  const cur = curPf();
+  menuHtml(`<div class="cx-head"><div><b>Ai đang nghe?</b><span>Mỗi người có thư viện và tổng kết riêng</span></div></div><div class="cx-list">${profiles().map((p) => `<button data-pf="${p.id}">${p.id === cur.id ? '✓ ' : ''}${esc(p.name)}</button>`).join('')}<button data-pf="+share">Chia sẻ app qua link…</button><button data-pf="+recv">Nhận từ link…</button><button data-pf="+new">＋ Thêm người</button><button data-pf="+ren">Đổi tên "${esc(cur.name)}"</button>${profiles().length > 1 ? '<button data-pf="+del">Xóa "' + esc(cur.name) + '"</button>' : ''}</div>`);
+};
+$('#ctx').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pf]'); if (!b) return;
+  const v = b.dataset.pf; closeCtx();
+  const list = profiles();
+  if (v === '+share') return openShareDialog();
+  if (v === '+recv') return $('#recv-link').onclick();
+  if (v === '+new') { const n = (window.prompt('Tên người mới (ví dụ: Ba, Mẹ, Zen)') || '').trim().slice(0, 14); if (!n) return; const id = 'p' + Date.now().toString(36); LS.set('profiles', list.concat([{ id, name: n }])); switchProfile(id); }
+  else if (v === '+ren') { const n = (window.prompt('Tên mới', curPf().name) || '').trim().slice(0, 14); if (!n) return; LS.set('profiles', list.map((p) => (p.id === curPf().id ? { ...p, name: n } : p))); LS.set('who', n); pfLabel(); toast('Đã đổi tên', 1500); }
+  else if (v === '+del') { if (!confirm('Xóa "' + curPf().name + '" cùng thư viện và lịch sử của người này?')) return; const id = curPf().id, rest = list.filter((p) => p.id !== id); PFK.forEach((k) => localStorage.removeItem(`pf:${id}:${k}`)); LS.set('profiles', rest); LS.set('profile', rest[0].id); PFK.forEach((k) => LS.set(k, LS.get(`pf:${rest[0].id}:${k}`, k === 'stats' ? {} : []))); location.reload(); }
+  else switchProfile(v);
+});
+
+// đếm lượt nghe để làm tổng kết năm (chỉ lưu trên máy)
+function statsGet() { const y = new Date().getFullYear(), s = LS.get('stats', {}) || {}; return s.y === y ? s : { y, songs: {}, artists: {}, sec: 0, plays: 0 }; }
+let lastCount = { id: '', t: 0 };
+function statsHit(song) {
+  if (!song || (lastCount.id === song.id && Date.now() - lastCount.t < 20000)) return; lastCount = { id: song.id, t: Date.now() };
+  const s = statsGet(), d = splitTitle(song), art = (d.fromTitle ? d.artist : song.artist) || '';
+  const e = s.songs[song.id] || [0, d.name || song.title, art]; e[0]++; s.songs[song.id] = e;
+  if (art) s.artists[art] = (s.artists[art] || 0) + 1; s.plays++; LS.set('stats', s);
+}
+setInterval(() => { try { if (isPlaying()) { const s = statsGet(); s.sec += 10; LS.set('stats', s); } } catch {} }, 10000);
+{ const _pi = playIndex; playIndex = function (i) { _pi(i); try { statsHit(state.song); } catch {} }; }
+
+function wrapCanvas() {
+  const s = statsGet(), W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const cs = getComputedStyle(document.documentElement), c1 = cs.getPropertyValue('--c1').trim() || '#5b3a8a', c2 = cs.getPropertyValue('--c2').trim() || '#8a2f4f', c3 = cs.getPropertyValue('--c3').trim() || '#1f3f6f';
+  const bgG = g.createLinearGradient(0, 0, W, H); bgG.addColorStop(0, c1); bgG.addColorStop(0.55, c2); bgG.addColorStop(1, '#120d16'); g.fillStyle = bgG; g.fillRect(0, 0, W, H);
+  const r = g.createRadialGradient(W * 0.2, H * 0.1, 10, W * 0.2, H * 0.1, 700); r.addColorStop(0, 'rgba(255,255,255,.18)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, W, H);
+  const F = '-apple-system,"SF Pro Display","Segoe UI",Roboto,sans-serif'; g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  g.font = `600 44px ${F}`; g.globalAlpha = .75; g.fillText('TỔNG KẾT ' + s.y, 80, 130); g.globalAlpha = 1;
+  g.font = `800 96px ${F}`; g.fillText(curPf().name, 80, 245);
+  const top = Object.values(s.songs).sort((a, b) => b[0] - a[0]).slice(0, 5), ta = Object.entries(s.artists).sort((a, b) => b[1] - a[1])[0];
+  g.font = `600 40px ${F}`; g.globalAlpha = .8; g.fillText(`${s.plays} lượt nghe · ${Math.round(s.sec / 60)} phút`, 80, 320); g.globalAlpha = 1;
+  g.font = `700 46px ${F}`; g.fillText('Bài nghe nhiều nhất', 80, 440);
+  top.forEach((e, i) => { const y = 520 + i * 118; g.font = `800 64px ${F}`; g.globalAlpha = .55; g.fillText(String(i + 1), 80, y); g.globalAlpha = 1; g.font = `700 44px ${F}`; let t = e[1]; while (g.measureText(t).width > 700 && t.length > 4) t = t.slice(0, -2); g.fillText(t === e[1] ? t : t + '…', 170, y - 12); g.font = `500 34px ${F}`; g.globalAlpha = .7; g.fillText((e[2] || '') + ' · ' + e[0] + ' lần', 170, y + 28); g.globalAlpha = 1; });
+  if (!top.length) { g.font = `500 42px ${F}`; g.globalAlpha = .7; g.fillText('Chưa có lượt nghe nào. Hãy nghe thêm nhé!', 80, 540); g.globalAlpha = 1; }
+  if (ta) { g.font = `700 46px ${F}`; g.fillText('Nghệ sĩ nghe nhiều nhất', 80, 1190); g.font = `800 64px ${F}`; let t = ta[0]; while (g.measureText(t).width > 920 && t.length > 4) t = t.slice(0, -2); g.fillText(t, 80, 1265); }
+  g.font = `600 38px ${F}`; g.globalAlpha = .85; g.fillText('Hit 1M · designed by', 80, 1370); const w = g.measureText('Hit 1M · designed by ').width; g.fillStyle = '#ff6b81'; g.fillText('♥', 80 + w, 1370); g.fillStyle = '#fff'; g.fillText(' papa Zin & Zen ', 80 + w + g.measureText('♥').width, 1370); const w2 = g.measureText(' papa Zin & Zen ').width; g.fillStyle = '#ff6b81'; g.fillText('♥', 80 + w + g.measureText('♥').width + w2, 1370);
+  return c;
+}
+$('#wrap-btn').onclick = () => {
+  const c = wrapCanvas(), url = c.toDataURL('image/png');
+  const o = document.createElement('div'); o.id = 'wrap-o'; o.innerHTML = `<div class="wrap-box"><img src="${url}" alt=""><div class="wrap-act"><button id="wrap-share">Chia sẻ ảnh</button><button id="wrap-close">Đóng</button></div></div>`;
+  document.body.appendChild(o);
+  $('#wrap-close').onclick = () => o.remove();
+  $('#wrap-share').onclick = () => c.toBlob(async (b) => { const f = new File([b], 'tong-ket-hit1m.png', { type: 'image/png' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Tổng kết Hit 1M' }); else { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); } } catch {} });
+};
+
+/* chia sẻ app qua link, tùy chọn kèm playlist / ảnh đĩa */
+const b64u = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (t) => { t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; const b = atob(t), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function packData(o) { const st = new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('deflate-raw')); return b64u(new Uint8Array(await new Response(st).arrayBuffer())); }
+async function unpackData(t) { const st = new Blob([unb64u(t)]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return JSON.parse(await new Response(st).text()); }
+function tinyPhoto() {
+  return new Promise((ok) => { const src = LS.get('disc-photo', ''); if (!src) return ok(''); const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 120; c.getContext('2d').drawImage(im, 0, 0, 120, 120); ok(c.toDataURL('image/jpeg', 0.5)); }; im.onerror = () => ok(''); im.src = src; });
+}
+const SHARE_MAX = 6500;
+function openShareDialog() {
+  toggleSheet(false);
+  const nLib = state.lib.length, hasPh = !!LS.get('disc-photo', '');
+  menuHtml(`<div class="cx-head"><div><b>Chia sẻ Hit 1M</b><span>Chọn thứ bạn muốn gửi kèm link</span></div></div>
+    <div class="cx-list"><label class="ck"><input type="checkbox" id="sh-pl" ${nLib ? 'checked' : 'disabled'}><span>Kèm playlist đã chọn<small>${nLib ? nLib + ' bài trong thư viện' : 'Thư viện đang trống'}</small></span></label>
+    <label class="ck"><input type="checkbox" id="sh-ph" ${hasPh ? 'checked' : 'disabled'}><span>Kèm ảnh đĩa hát<small>${hasPh ? 'Ảnh bạn đã chọn cho đĩa' : 'Chưa đặt ảnh đĩa'}</small></span></label>
+    <button data-sh="go">Chia sẻ link</button></div><p class="foot" style="padding:6px 10px">Bỏ chọn cả hai thì chỉ gửi link app. Người nhận sẽ được hỏi trước khi nhận.</p>`);
+}
+$('#share-app').onclick = openShareDialog;
+$('#ctx').addEventListener('click', async (e) => {
+  if (!e.target.closest('[data-sh]')) return;
+  const wantPl = $('#sh-pl') && $('#sh-pl').checked, wantPh = $('#sh-ph') && $('#sh-ph').checked; closeCtx();
+  const base = location.origin + location.pathname; let link = base, note = '';
+  if (wantPl || wantPh) {
+    let list = wantPl ? state.lib.slice(0, 60) : [], photo = wantPh ? await tinyPhoto() : '';
+    const build = async () => base + '#s=' + await packData({ v: 1, n: curPf().name, l: list.map((s) => [s.id, s.title, s.artist, s.duration || 0, s.kind || 0]), p: photo });
+    link = await build();
+    if (link.length > SHARE_MAX && photo) { photo = ''; link = await build(); note = 'Ảnh đĩa hơi lớn nên chưa kèm được vào link. '; }
+    while (link.length > SHARE_MAX && list.length > 10) { list = list.slice(0, Math.floor(list.length * 0.7)); link = await build(); note = (note || '') + 'Link dài nên chỉ gửi ' + list.length + ' bài đầu. '; }
+  }
+  try { if (navigator.share) await navigator.share({ title: 'Hit 1M', text: 'Mời bạn nghe nhạc cùng Hit 1M', url: link }); else { await navigator.clipboard.writeText(link); toast('Đã chép link. ' + note, 3500); return; } if (note) toast(note, 4500); } catch {}
+});
+async function receiveShared(packed) {
+  let d; try { d = await unpackData(packed); } catch { toast('Link chia sẻ không đọc được', 3000); return; }
+  const idok = /^[\w-]{11}$/, kinds = new Set(['inst', 'ks', 'kd']);
+  const songs = (Array.isArray(d.l) ? d.l : []).filter((x) => Array.isArray(x) && idok.test(x[0])).slice(0, 80).map((x) => ({ id: x[0], title: String(x[1] || '').slice(0, 140), artist: String(x[2] || '').slice(0, 80), thumb: 'https://i.ytimg.com/vi/' + x[0] + '/mqdefault.jpg', likes: 0, duration: +x[3] || 0, published: '', ...(kinds.has(x[4]) ? { kind: x[4] } : {}) }));
+  const photo = typeof d.p === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.p) && d.p.length < 40000 ? d.p : '';
+  if (!songs.length && !photo) { toast('Link này không kèm playlist hay ảnh', 2500); return; }
+  menuHtml(`<div class="cx-head"><div><b>${esc(String(d.n || 'Một người bạn').slice(0, 20))} chia sẻ với bạn</b><span>Bạn muốn nhận gì?</span></div></div><div class="cx-list">${songs.length ? `<label class="ck"><input type="checkbox" id="rc-pl" checked><span>Playlist ${songs.length} bài<small>Thêm vào thư viện của bạn</small></span></label>` : ''}${photo ? `<label class="ck"><input type="checkbox" id="rc-ph" checked><span>Ảnh đĩa hát<small>Thay ảnh đĩa hiện tại của bạn</small></span><img src="${photo}" alt="" class="ph"></label>` : ''}<button data-rc="go">Nhận</button><button data-rc="no">Không nhận</button></div>`);
+  window.__rc = { songs, photo };
+}
+$('#ctx').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-rc]'); if (!b || !window.__rc) return;
+  const { songs, photo } = window.__rc, pl = $('#rc-pl') && $('#rc-pl').checked, ph = $('#rc-ph') && $('#rc-ph').checked; window.__rc = null; closeCtx();
+  if (b.dataset.rc !== 'go') return;
+  if (pl) { const cur = state.lib, ids = new Set(cur.map((s) => s.id)); state.lib = cur.concat(songs.filter((s) => !ids.has(s.id))); LS.set('lib', state.lib); }
+  if (ph) LS.set('disc-photo', photo);
+  toast('Đã nhận. Đang tải lại...', 1800); setTimeout(() => location.reload(), 1000);
+});
+$('#recv-link').onclick = () => { toggleSheet(false); const t = (window.prompt('Dán link chia sẻ vào đây') || '').trim(); const i = t.indexOf('#s='); if (i < 0) { if (t) toast('Đây không phải link chia sẻ của Hit 1M', 2800); return; } receiveShared(t.slice(i + 3)); };
+if (location.hash.startsWith('#s=')) { const p = location.hash.slice(3); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => receiveShared(p), 600); }
