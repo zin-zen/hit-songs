@@ -886,7 +886,7 @@ function catFill(t, list) {
 
 // "Hợp gu bạn": xếp các bài đang trend theo nghệ sĩ/từ khóa trong thư viện và lịch sử nghe của chính bạn (tính trên máy, không tốn lượt)
 function forYou(td) {
-  const mine = state.lib.concat(LS.get('hist', []) || []);
+  const mine = state.lib;
   const art = new Map(); mine.forEach((s) => { const a = normalize(s.artist || ''); if (a) art.set(a, (art.get(a) || 0) + 1); });
   const heard = new Set(mine.map((s) => s.id));
   const pool = []; const seen = new Set();
