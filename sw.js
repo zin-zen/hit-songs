@@ -1,5 +1,5 @@
 const CACHE = 'hit1m-v50';
-const SHELL = ['./', 'index.html', 'js/00-nhat-ky-loi.js', 'js/01-co-ban.js', 'js/02-phat-nhac.js', 'js/03-loi-karaoke.js', 'js/04-danh-sach.js', 'js/05-hang-cho.js', 'js/06-tim-kiem.js', 'js/07-khoi-dong.js', 'js/08-giao-dien-mau.js', 'js/09-menu.js', 'js/10-sao-luu.js', 'js/11-thu-am.js', 'js/12-ho-so-chia-se.js', 'lib.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const SHELL = ['./', 'index.html', 'app.js', 'lib.js', 'config.js', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

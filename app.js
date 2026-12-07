@@ -1,10 +1,29 @@
 'use strict';
+// Hit 1M – file gộp từ thư mục js/ (sửa ở js/ rồi chạy node gop-js.mjs; KHÔNG sửa trực tiếp file này)
+
+/* ===== js/00-nhat-ky-loi.js ===== */
+// Nhật ký lỗi: thay cho các chỗ "bắt lỗi rồi im lặng". Lỗi được ghi ra console
+// và giữ 40 lỗi gần nhất trên máy, để khi cần có thể chép ra gửi người sửa.
+function note(e, where = '') {
+  const msg = (e && (e.message || e.name)) || String(e);
+  console.warn('[Hit 1M]', where, e);
+  try {
+    const log = JSON.parse(localStorage.getItem('errlog') || '[]');
+    log.push({ t: new Date().toISOString(), w: where, m: String(msg).slice(0, 300) });
+    localStorage.setItem('errlog', JSON.stringify(log.slice(-40)));
+  } catch (_) { /* bộ nhớ đầy hoặc bị chặn: chỉ còn console */ }
+}
+window.addEventListener('error', (ev) => note(ev.error || ev.message, 'lỗi chưa xử lý'));
+window.addEventListener('unhandledrejection', (ev) => note(ev.reason, 'lỗi bất đồng bộ'));
+
+/* ===== js/01-co-ban.js ===== */
+// Hit 1M – phần 01-co-ban (tách từ app.js v49, giữ nguyên thứ tự chạy)
 const { normalize, splitTitle, firstArtist, parseLrc, findLine, fmtLikes, fmtTime } = Lib;
 const $ = (s) => document.querySelector(s);
 
 const LS = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { note(e); } },
 };
 
 let scrub = null; // vị trí đang kéo trên thanh thời gian (0..1)
@@ -48,18 +67,20 @@ function pos() {
 }
 function setPos(ms) {
   ms = Math.max(0, ms);
-  if (mode() === 'yt') { try { yt.seekTo(ms / 1000, true); } catch {} }
+  if (mode() === 'yt') { try { yt.seekTo(ms / 1000, true); } catch (e) { note(e); } }
   else { clock.base = ms; clock.startedAt = Date.now(); }
 }
 function togglePlay() {
   if (!state.song) return;
-  if (mode() === 'yt') { try { isPlaying() ? yt.pauseVideo() : yt.playVideo(); } catch {} }
+  if (mode() === 'yt') { try { isPlaying() ? yt.pauseVideo() : yt.playVideo(); } catch (e) { note(e); } }
   else if (clock.running) { clock.base = pos(); clock.running = false; }
   else if (clock.base === 0) startExt();
   else { clock.startedAt = Date.now(); clock.running = true; }
   updateChrome();
 }
 
+/* ===== js/02-phat-nhac.js ===== */
+// Hit 1M – phần 02-phat-nhac (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Mở app nhạc ngoài ---------- */
 function externalUrl(song) {
   const { artist, name } = splitTitle(song);
@@ -100,7 +121,7 @@ function ensureYT(videoId, start = 0) {
         onStateChange: (e) => {
           if (e.data === 1) errSkips = 0;
           if (e.data === 0) {
-            if (pmode() === 'one') { try { yt.seekTo(0, true); yt.playVideo(); } catch {} }
+            if (pmode() === 'one') { try { yt.seekTo(0, true); yt.playVideo(); } catch (e) { note(e); } }
             else if (!nextFromParty()) playIndex(nextIndex(1));
           }
           updateChrome();
@@ -131,7 +152,7 @@ function playIndex(i) {
   i = ((i % list.length) + list.length) % list.length;
   const song = list[i];
   state.idx = i; state.song = song; state.beat = null;
-  try { addHist(song); renderLib(); } catch {}
+  try { addHist(song); renderLib(); } catch (e) { note(e); }
   const d = splitTitle(song);
   $('#lv-cover').src = $('#mini-cover').src = song.thumb;
   $('#disc-img').src = LS.get('disc-photo', '') || song.thumb;
@@ -150,9 +171,9 @@ function playIndex(i) {
   if (mode() === 'yt') {
     if (clock.running) clock.running = false;
     $('#yt-wrap').hidden = false; $('#start-box').hidden = true;
-    if (view === 'karaoke') { try { yt && yt.pauseVideo(); } catch {} useBeat(song, 0); } else ensureYT(song.id);
+    if (view === 'karaoke') { try { yt && yt.pauseVideo(); } catch (e) { note(e); } useBeat(song, 0); } else ensureYT(song.id);
   } else {
-    try { yt && yt.pauseVideo(); } catch {}
+    try { yt && yt.pauseVideo(); } catch (e) { note(e); }
     $('#yt-wrap').hidden = true;
     clock = { base: 0, startedAt: 0, running: false };
     $('#start').textContent = 'Phát trong ' + appName();
@@ -193,7 +214,7 @@ function setAccent(song) {
       }
     };
     img.src = song.thumb;
-  } catch {}
+  } catch (e) { note(e); }
 }
 
 const PLAY_SVG = '<svg viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
@@ -206,6 +227,8 @@ function updateChrome() {
   $('#lv').classList.toggle('playing', !!isPlaying());
 }
 
+/* ===== js/03-loi-karaoke.js ===== */
+// Hit 1M – phần 03-loi-karaoke (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Lời bài hát (LRCLIB) ---------- */
 let lines = [], curLine = -2, lyricsFor = null, lastUserScroll = 0;
 
@@ -218,7 +241,7 @@ async function fetchLyrics(song) {
     const r = await fetch('https://lrclib.net/api/get?' + new URLSearchParams({ artist_name: a, track_name: name, duration: dur }));
     net = true;
     if (r.ok) { const j = await r.json(); if (j.syncedLyrics || j.plainLyrics) return pick(j); }
-  } catch {}
+  } catch (e) { note(e); }
   for (const params of [{ track_name: name, artist_name: a }, { q: `${a} ${name}` }]) {
     try {
       const r = await fetch('https://lrclib.net/api/search?' + new URLSearchParams(params));
@@ -228,7 +251,7 @@ async function fetchLyrics(song) {
           .sort((x, y) => Math.abs(x.duration - dur) - Math.abs(y.duration - dur));
         if (arr.length) return pick(arr[0]);
       }
-    } catch {}
+    } catch (e) { note(e); }
   }
   return net ? { synced: '', plain: '' } : null; // null = lỗi mạng, không lưu cache
 }
@@ -333,8 +356,8 @@ async function useBeat(song, start, idx) {
     $('#t-all').textContent = fmtTime(b.duration * 1000);
     toast(`Bản beat ${i + 1}/${list.length}: ${b.title}`.slice(0, 80), 4500);
   } else {
-    state.beat = null; try { yt && yt.pauseVideo(); } catch {}
-    toast(err === 'nokey' ? 'Cần khóa tìm kiếm YouTube (config.js) để tìm bản beat' : /quota/i.test(err) ? 'Hôm nay hết lượt tìm YouTube' : 'Không tìm thấy bản beat không giọng của bài này', 5000);
+    state.beat = null; try { yt && yt.pauseVideo(); } catch (e) { note(e); }
+    toast(err === 'nokey' ? 'Chức năng tìm bản beat đang tạm tắt' : /quota/i.test(err) ? 'Hôm nay hết lượt tìm YouTube' : 'Không tìm thấy bản beat không giọng của bài này', 5000);
   }
   showOffset(); curLine = -2; updateChrome();
 }
@@ -383,9 +406,9 @@ $('#disc-file').onchange = (e) => {
 
 /* ---------- Màn hình lời ---------- */
 let wakeLock = null;
-async function wake() { try { if ('wakeLock' in navigator && !$('#lv').hidden && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+async function wake() { try { if ('wakeLock' in navigator && !$('#lv').hidden && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { note(e); } }
 function openLyrics() { applyView(); $('#lv').hidden = false; document.body.classList.add('lv-open'); wake(); }
-function closeLyrics() { try { toggleSheet(false); } catch {} $('#lv').hidden = true; document.body.classList.remove('lv-open'); try { wakeLock && wakeLock.release(); } catch {} }
+function closeLyrics() { try { toggleSheet(false); } catch (e) { note(e); } $('#lv').hidden = true; document.body.classList.remove('lv-open'); try { wakeLock && wakeLock.release(); } catch (e) { note(e); } }
 document.addEventListener('visibilitychange', wake);
 $('#lv-close').onclick = closeLyrics;
 const toggleSheet = (on) => { $('#sheet').hidden = $('#sheet-bg').hidden = !on; };
@@ -407,7 +430,7 @@ const barRatio = (e) => { const r = $('#bar').getBoundingClientRect(); return Ma
 $('#bar').addEventListener('pointerdown', (e) => {
   if (!state.song) return;
   scrub = barRatio(e);
-  try { $('#bar').setPointerCapture(e.pointerId); } catch {}
+  try { $('#bar').setPointerCapture(e.pointerId); } catch (e) { note(e); }
   e.preventDefault();
 });
 $('#bar').addEventListener('pointermove', (e) => { if (scrub !== null) scrub = barRatio(e); });
@@ -451,11 +474,13 @@ $('#off-plus').onclick = () => bumpOffset(500);
 $('#mode-btn').onclick = () => {
   LS.set('mode', mode() === 'yt' ? 'ext' : 'yt');
   clock = { base: 0, startedAt: 0, running: false };
-  try { yt && yt.pauseVideo(); } catch {}
+  try { yt && yt.pauseVideo(); } catch (e) { note(e); }
   if (state.song) playIndex(state.idx);
   toast(mode() === 'yt' ? 'Phát trong app: lời chuẩn, giữ màn hình sáng' : 'Mở bằng ' + appName() + ': nghe được khi tắt màn hình');
 };
 
+/* ===== js/04-danh-sach.js ===== */
+// Hit 1M – phần 04-danh-sach (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Danh sách ---------- */
 const inLib = (id) => state.lib.some((s) => s.id === id);
 const slim = (s) => ({ id: s.id, title: s.title, artist: s.artist, thumb: s.thumb, likes: s.likes, duration: s.duration, published: s.published, ...(s.kind && s.kind !== 'song' ? { kind: s.kind } : {}) });
@@ -505,11 +530,20 @@ function renderToday() {
       <div class="txt"><small>NỔI BẬT</small><b>${esc(d.name || top.title)}</b><span>${esc(d.fromTitle ? d.artist : top.artist)} · ${fmtLikes(top.likes)}</span></div></div>`;
   })() : '';
   $('#list-today').innerHTML = rest.map((s) => rowHtml(s, 'today')).join('');
-  if (!top) $('#hero').innerHTML = `<p class="foot">${region() === 'vn' ? 'Chưa có nhạc Việt. Vào GitHub → Actions → Run workflow để cập nhật.' : 'Chưa có dữ liệu.'}</p>`;
+  $('#today-h').hidden = !rest.length;
+  $('#hero-act').hidden = !top;
+  if (!top) {
+    // Hướng dẫn kỹ thuật chỉ ghi vào console cho người quản trị, người dùng thấy lời nhắn dễ hiểu
+    console.info('[Hit 1M] data/songs.json trống: vào GitHub → Actions → chạy workflow "Cập nhật bài hát hàng tuần".');
+    $('#hero').innerHTML = `<div class="empty-card"><b>${region() === 'vn' ? 'Bảng nhạc Việt đang được chuẩn bị' : 'Bảng nhạc tuần này đang được chuẩn bị'}</b>
+      <span>Danh sách tự cập nhật mỗi tuần. Trong lúc chờ, bạn vẫn tìm và hát mọi bài ở mục Tìm kiếm.</span>
+      <button type="button" class="primary" data-go="search">Mở Tìm kiếm</button></div>`;
+    $('#hero [data-go]').onclick = () => showPage('search');
+  }
   $('#date').textContent = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase();
   $('#updated').textContent = state.updatedAt
     ? `Danh sách cập nhật ${new Date(state.updatedAt).toLocaleDateString('vi-VN')} · ${state.songs.length} bài trong kho`
-    : 'Chưa có dữ liệu. Vào GitHub → Actions → Run workflow để tạo danh sách lần đầu.';
+    : '';
 }
 function addHist(song) {
   const h = (LS.get('hist', []) || []).filter((s) => s.id !== song.id);
@@ -523,7 +557,7 @@ function renderLib() {
   state.lists.libKd = all.filter((s) => s.kind === 'kd');
   state.lists.lib = all.filter((s) => !['inst', 'ks', 'kd'].includes(s.kind));
   state.lists.hist = (LS.get('hist', []) || []).slice(0, 30);
-  fill('lib', '#list-lib'); fill('hist', '#list-hist'); fill('libInst', '#list-lib-inst'); fill('libKs', '#list-lib-ks'); fill('libKd', '#list-lib-kd'); try { renderTodayPl(); } catch {}
+  fill('lib', '#list-lib'); fill('hist', '#list-hist'); fill('libInst', '#list-lib-inst'); fill('libKs', '#list-lib-ks'); fill('libKd', '#list-lib-kd'); try { renderTodayPl(); } catch (e) { note(e); }
   $('#h-lib-inst').hidden = !state.lists.libInst.length; $('#h-lib-ks').hidden = !state.lists.libKs.length; $('#h-lib-kd').hidden = !state.lists.libKd.length;
   $('#h-hist').hidden = !state.lists.hist.length;
   $('#h-lib').hidden = !state.lists.lib.length;
@@ -549,6 +583,9 @@ function toggleLib(id, song) {
   LS.set('lib', state.lib);
   render();
 }
+
+/* ===== js/05-hang-cho.js ===== */
+// Hit 1M – phần 05-hang-cho (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Hàng chờ karaoke ---------- */
 const party = () => LS.get('party', []) || [];
 /* Phòng chung: các máy cùng mã phòng dùng chung một hàng chờ, qua dịch vụ ntfy.sh (miễn phí, không cần tài khoản) */
@@ -582,10 +619,10 @@ async function pollRoom() {
       let m; try { m = JSON.parse(line); } catch { continue; }
       if (m.event !== 'message') continue;
       LS.set('roomlast', m.id);
-      try { qApply(JSON.parse(m.message)); changed = true; } catch {}
+      try { qApply(JSON.parse(m.message)); changed = true; } catch (e) { note(e); }
     }
     if (changed) renderParty();
-  } catch {}
+  } catch (e) { note(e); }
   polling = false;
 }
 setInterval(pollRoom, 3000);
@@ -677,6 +714,8 @@ $('#seg').addEventListener('click', (e) => {
   LS.set('region', b.dataset.r); renderToday(); window.scrollTo(0, 0);
 });
 
+/* ===== js/06-tim-kiem.js ===== */
+// Hit 1M – phần 06-tim-kiem (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Thanh tab ---------- */
 function showPage(name) {
   document.querySelectorAll('.page').forEach((p) => (p.hidden = p.id !== 'page-' + name));
@@ -728,8 +767,33 @@ const TGROUPS = [
     { n: 'EDM', c: '#10c8ff,#0645a8', e: '⚡', q: 'edm hits sôi động' },
     { n: 'Thập niên 2000', c: '#d08440,#5e3010', e: '📼', q: 'nhạc hit 2000s' } ] },
 ];
+// Biểu tượng vẽ bằng SVG thay cho emoji (hiển thị giống nhau trên mọi máy)
+const ICO_P = {
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  flame: '<path d="M12 22c4 0 7-2.7 7-6.6 0-3.9-3-6.4-4-9.4-1.6 1.5-2.4 3-2.5 4.6C11.4 9 10 7 10 3 6.6 5.6 5 9.6 5 13.4 5 18.6 8 22 12 22z"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
+  up: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  heart: '<path d="M12 20s-7.5-4.6-9-9.3C2 7.5 4.2 5 7 5c2 0 3.5 1.2 5 3 1.5-1.8 3-3 5-3 2.8 0 5 2.5 4 5.7-1.5 4.7-9 9.3-9 9.3z"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  keys: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 5v9M12 5v9M16 5v9M8 14v5M12 14v5M16 14v5"/>',
+  note: '<path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+  duet: '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.6"/><path d="M2.5 20c.6-3.6 2.8-5.5 5.5-5.5s4.9 1.9 5.5 5.5M13.5 15c.9-.6 1.9-.9 3-.9 2.4 0 4.3 1.7 4.9 5"/>',
+  party: '<path d="M4 20l4.5-12L16 15.5z"/><path d="M14 4v2M19 9h2M17.5 5.5l-1.5 1.5M13 9c1-1 2.5-1 3.5 0"/>',
+  wave: '<path d="M2 9c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5-1"/><path d="M2 15c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5-1"/>',
+  rain: '<path d="M7 15a4 4 0 0 1-.6-8A6 6 0 0 1 18 8.5 3.3 3.3 0 0 1 17.5 15z"/><path d="M8 18l-1 2M12 18l-1 2M16 18l-1 2"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  phones: '<path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.5"/>',
+  radio: '<rect x="3" y="8" width="18" height="12" rx="2"/><circle cx="15.5" cy="14" r="3"/><path d="M6.5 12.5h4M6.5 15.5h4M7 8l9-5"/>',
+  tape: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><circle cx="16" cy="11" r="2"/><path d="M10 11h4M6.5 19l1.5-3.5h8l1.5 3.5"/>',
+  bolt: '<path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12z"/>',
+  flag: '<path d="M5 21V4M5 4h13l-2.5 4.5L18 13H5"/>',
+  rose: '<circle cx="12" cy="8" r="4.5"/><path d="M12 12.5V22M12 17c-2.5 0-4-1.3-4.5-3.5M12 19c2.3 0 3.8-1.2 4.3-3.2"/>',
+};
+const EMO2ICO = { '✨': 'spark', '🔥': 'flame', '🌍': 'globe', '🚀': 'up', '💛': 'heart', '💗': 'heart', '💞': 'heart', '💜': 'heart', '🇻🇳': 'flag', '🎹': 'keys', '🎸': 'note', '🎷': 'note', '🎻': 'note', '🎶': 'note', '📻': 'radio', '🎤': 'mic', '👫': 'duet', '🌹': 'rose', '🎉': 'party', '🌊': 'wave', '🌧️': 'rain', '☀️': 'sun', '🎧': 'phones', '⚡': 'bolt', '📼': 'tape' };
+const ico = (e) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICO_P[EMO2ICO[e]] || ICO_P.star}</svg>`;
 const TILES = TGROUPS.flatMap((g) => g.tiles.map((t) => ({ ...t, kind: g.kind })));
-const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${t.e}</i></button>`; };
+const tileBtn = (t) => { const [a, b] = t.c.split(','); return `<button type="button" class="tile" data-i="${TILES.indexOf(t)}" style="background:linear-gradient(145deg,${a},${b})"><b>${esc(t.n)}</b><i>${ico(t.e)}</i></button>`; };
 $('#s-tiles').innerHTML = TGROUPS.map((g) => `<h2 class="sec">${esc(g.h)}</h2><div class="tgrid">${g.tiles.map((t) => tileBtn(TILES.find((x) => x.n === t.n))).join('')}</div>`).join('');
 // dải playlist gợi ý ở trang Hôm nay
 const PL_BASE = ['Hợp gu bạn', 'Gu của nhà mình', 'Trend Việt Nam', 'Trend thế giới', 'Đang lên', 'Piano bất hủ', 'Guitar không lời', 'Saxophone', 'Violin', 'Tone nam', 'Tone nữ', 'Song ca nam nữ', 'Thư giãn', 'Tình yêu'];
@@ -807,7 +871,7 @@ async function searchOnline(q) {
   const st = $('#s-status');
   const hit = cacheGet(q);
   if (hit) { state.lists.online = hit; fill('online', '#list-online'); $('#h-online').hidden = !hit.length; st.textContent = ''; return; }
-  if (!key) { st.textContent = 'Chưa cài khóa tìm kiếm YouTube (xem file config.js). Hiện chỉ tìm trong danh sách của app.'; return; }
+  if (!key) { console.info('[Hit 1M] Chưa có khóa YouTube trong config.js'); st.textContent = 'Tìm trên YouTube đang tạm tắt. Hiện tìm được các bài có sẵn trong app.'; return; }
   st.textContent = 'Đang tìm trên YouTube...';
   try {
     const sr = await fetch('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'id', type: 'video', videoEmbeddable: 'true', maxResults: 20, q, key }));
@@ -834,7 +898,7 @@ async function searchOnline(q) {
       try {
         const list = await freeSearch(q);
         if (list.length) { state.lists.online = list; fill('online', '#list-online'); $('#h-online').hidden = false; cachePut(q, list); st.textContent = 'Kết quả từ nguồn dự phòng (không tốn lượt YouTube).'; return; }
-      } catch {}
+      } catch (e) { note(e); }
       const h = new Date(Date.now() + 7 * 3600e3).getUTCHours();
       st.textContent = 'Hôm nay đã hết lượt tìm trên YouTube và các nguồn dự phòng cũng không phản hồi. Lượt tìm có lại khoảng 15 giờ ' + (h >= 15 ? 'chiều mai' : 'chiều nay') + ' (giờ Việt Nam). Bạn vẫn dùng được các bài trong app và ô tìm "Trong app".';
     } else st.textContent = 'Không tìm được trên YouTube: ' + err.message;
@@ -941,6 +1005,8 @@ $('#q').addEventListener('input', (e) => {
 $('#sform').addEventListener('submit', (e) => { e.preventDefault(); runSearch($('#q').value); });
 setSearchState('idle');
 
+/* ===== js/07-khoi-dong.js ===== */
+// Hit 1M – phần 07-khoi-dong (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- Cài đặt cách phát ---------- */
 function openSetup() {
   document.querySelectorAll('input[name=mode]').forEach((r) => (r.checked = r.value === mode()));
@@ -951,7 +1017,7 @@ function openSetup() {
 document.querySelectorAll('input[name=mode]').forEach((r) => (r.onchange = () => {
   LS.set('mode', r.value); $('#ext-apps').hidden = r.value !== 'ext';
   clock = { base: 0, startedAt: 0, running: false };
-  try { yt && yt.pauseVideo(); } catch {}
+  try { yt && yt.pauseVideo(); } catch (e) { note(e); }
 }));
 $('#ext-app').onchange = (e) => LS.set('app', e.target.value);
 $('#gear').onclick = openSetup;
@@ -976,8 +1042,10 @@ showOffset();
 loadSongs();
 requestAnimationFrame(frame);
 if (!LS.get('seen')) openSetup();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(note);
 
+/* ===== js/08-giao-dien-mau.js ===== */
+// Hit 1M – phần 08-giao-dien-mau (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- v37: nền theo dải màu của ảnh ---------- */
 function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; let h = 0, s = 0; if (mx !== mn) { const d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h *= 60; } return [h, s, l]; }
 const hsl = (h, s, l) => `hsl(${Math.round(h)},${Math.round(s * 100)}%,${Math.round(l * 100)}%)`;
@@ -1017,6 +1085,8 @@ function applyPalette(song) {
 }
 { const _sa = setAccent; setAccent = function (song) { _sa(song); applyPalette(song); }; }
 
+/* ===== js/09-menu.js ===== */
+// Hit 1M – phần 09-menu (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- v37: menu ⋯ kiểu Apple Music ---------- */
 const CTX_I = {
   plus: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="currentColor"/><path d="M12 7.6v8.8M7.6 12h8.8" stroke="#000" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -1064,7 +1134,7 @@ $('#ctx').addEventListener('click', async (e) => {
   else if (act === 'queue') addParty(song.id);
   else if (act === 'share') {
     const url = 'https://youtu.be/' + song.id, title = (d.name || song.title) + ' – ' + (d.fromTitle ? d.artist : song.artist);
-    try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('Đã chép liên kết', 1500); } } catch {}
+    try { if (navigator.share) await navigator.share({ title, url }); else { await navigator.clipboard.writeText(url); toast('Đã chép liên kết', 1500); } } catch (e) { note(e); }
   } else if (act === 'artist') {
     const a = d.fromTitle ? d.artist : song.artist;
     closeLyrics(); showPage('search'); runSearch(a);
@@ -1081,13 +1151,15 @@ $('#more-btn').onclick = () => openCtx(state.song, $('#more-btn'), true);
   const clr = () => { clearTimeout(t); t = null; };
   document.addEventListener('touchstart', (e) => { const r = e.target.closest('.row'); if (!r || e.target.closest('button')) return; held = false; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
     t = setTimeout(() => { held = true; const id = r.dataset.id, all = [].concat(state.lists.today, state.lists.online, state.lists.local, state.lists.lib, state.lists.libInst, state.lists.libKs, state.lists.libKd, state.lists.hist, state.songs);
-      const s = all.find((x) => x && x.id === id); if (s) { try { navigator.vibrate && navigator.vibrate(12); } catch {} openCtx(s, r, false); } }, 480); }, { passive: true });
+      const s = all.find((x) => x && x.id === id); if (s) { try { navigator.vibrate && navigator.vibrate(12); } catch (e) { note(e); } openCtx(s, r, false); } }, 480); }, { passive: true });
   document.addEventListener('touchmove', (e) => { if (t && (Math.abs(e.touches[0].clientX - sx) > 8 || Math.abs(e.touches[0].clientY - sy) > 8)) clr(); }, { passive: true });
   document.addEventListener('touchend', clr, { passive: true });
   document.addEventListener('click', (e) => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 }
-{ const _rd = refreshDisc; refreshDisc = function () { _rd(); try { applyPalette(state.song); } catch {} }; }
+{ const _rd = refreshDisc; refreshDisc = function () { _rd(); try { applyPalette(state.song); } catch (e) { note(e); } }; }
 
+/* ===== js/10-sao-luu.js ===== */
+// Hit 1M – phần 10-sao-luu (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- v39: sao lưu / khôi phục ---------- */
 const BK_KEYS = ['lib', 'hist', 'disc-photo', 'recent', 'pmode', 'view', 'tv', 'party'];
 $('#bk-save').onclick = async () => {
@@ -1122,7 +1194,7 @@ $('#bk-file').onchange = async (e) => {
 };
 
 /* ---------- v42: bảo vệ dữ liệu ---------- */
-try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch {}
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { note(e); }
 $('#bk-hist').onclick = () => {
   const cur = LS.get('lib', []) || [], ids = new Set(cur.map((s) => s.id));
   const add = (LS.get('hist', []) || []).filter((s) => s && s.id && !ids.has(s.id));
@@ -1135,9 +1207,11 @@ setTimeout(() => {
     const last = LS.get('bk-last', 0), n = (LS.get('lib', []) || []).length;
     if (n >= 3 && Date.now() - last > 7 * 864e5) { toast('Nhớ sao lưu thư viện: ⋯ → Ảnh đĩa & cài đặt phát → Lưu thư viện ra file', 6000); LS.set('bk-last', Date.now()); }
     if (!last) LS.set('bk-last', Date.now());
-  } catch {}
+  } catch (e) { note(e); }
 }, 6000);
 
+/* ===== js/11-thu-am.js ===== */
+// Hit 1M – phần 11-thu-am (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- v45: thu âm giọng hát ---------- */
 const RDB = () => new Promise((ok, no) => { const q = indexedDB.open('hit1m', 1); q.onupgradeneeded = () => q.result.createObjectStore('rec', { keyPath: 'id', autoIncrement: true }); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
 const rdb = async (mode, fn) => { const db = await RDB(); return new Promise((ok, no) => { const tx = db.transaction('rec', mode), st = tx.objectStore('rec'), r = fn(st); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); };
@@ -1173,7 +1247,7 @@ function recVis() { const lv = $('#lv'); $('#rec-btn').hidden = !(lv.classList.c
 { const _av = applyView; applyView = function () { _av(); recVis(); }; }
 let recAudio = null;
 async function renderRec() {
-  let all = []; try { all = await rdb('readonly', (st) => st.getAll()); } catch {}
+  let all = []; try { all = await rdb('readonly', (st) => st.getAll()); } catch (e) { note(e); }
   all.sort((a, b) => b.at - a.at);
   $('#h-rec').hidden = !all.length;
   $('#list-rec').innerHTML = all.map((r) => `<div class="rec-row" data-id="${r.id}"><div class="rec-i"><b>${esc(r.title)}</b><span>${esc(r.artist ? r.artist + ' · ' : '')}${new Date(r.at).toLocaleDateString('vi-VN')} · ${mmss(r.dur)}</span></div><button data-a="play" aria-label="Nghe lại">▶</button><button data-a="share" aria-label="Chia sẻ">⤴</button><button data-a="del" aria-label="Xóa">✕</button></div>`).join('');
@@ -1182,12 +1256,12 @@ $('#list-rec').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const id = +b.closest('.rec-row').dataset.id, r = await rdb('readonly', (st) => st.get(id)); if (!r) return;
   if (b.dataset.a === 'play') {
-    try { if (recAudio) { recAudio.pause(); URL.revokeObjectURL(recAudio.src); } } catch {}
-    try { yt && yt.pauseVideo(); } catch {}
+    try { if (recAudio) { recAudio.pause(); URL.revokeObjectURL(recAudio.src); } } catch (e) { note(e); }
+    try { yt && yt.pauseVideo(); } catch (e) { note(e); }
     recAudio = new Audio(URL.createObjectURL(r.blob)); recAudio.play().catch(() => toast('Không phát được bản thu', 2500));
   } else if (b.dataset.a === 'share') {
     const ext = /webm/.test(r.type) ? 'webm' : 'm4a', f = new File([r.blob], (r.title || 'ban-thu') + '.' + ext, { type: r.type });
-    try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: r.title }); else toast('Máy này chưa chia sẻ được file', 2500); } catch {}
+    try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: r.title }); else toast('Máy này chưa chia sẻ được file', 2500); } catch (e) { note(e); }
   } else if (b.dataset.a === 'del') {
     if (!confirm('Xóa bản thu này?')) return;
     await rdb('readwrite', (st) => st.delete(id)); renderRec();
@@ -1195,6 +1269,8 @@ $('#list-rec').addEventListener('click', async (e) => {
 });
 renderRec();
 
+/* ===== js/12-ho-so-chia-se.js ===== */
+// Hit 1M – phần 12-ho-so-chia-se (tách từ app.js v49, giữ nguyên thứ tự chạy)
 /* ---------- v46: người nghe (hồ sơ), tổng kết năm, chia sẻ link có chọn ---------- */
 const PFK = ['lib', 'hist', 'stats'];
 const profiles = () => { const p = LS.get('profiles', null); return Array.isArray(p) && p.length ? p : [{ id: 'p1', name: 'Tôi' }]; };
@@ -1234,8 +1310,8 @@ function statsHit(song) {
   const e = s.songs[song.id] || [0, d.name || song.title, art]; e[0]++; s.songs[song.id] = e;
   if (art) s.artists[art] = (s.artists[art] || 0) + 1; s.plays++; LS.set('stats', s);
 }
-setInterval(() => { try { if (isPlaying()) { const s = statsGet(); s.sec += 10; LS.set('stats', s); } } catch {} }, 10000);
-{ const _pi = playIndex; playIndex = function (i) { _pi(i); try { statsHit(state.song); } catch {} }; }
+setInterval(() => { try { if (isPlaying()) { const s = statsGet(); s.sec += 10; LS.set('stats', s); } } catch (e) { note(e); } }, 10000);
+{ const _pi = playIndex; playIndex = function (i) { _pi(i); try { statsHit(state.song); } catch (e) { note(e); } }; }
 
 function wrapCanvas() {
   const s = statsGet(), W = 1080, H = 1440, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -1251,7 +1327,7 @@ function wrapCanvas() {
   top.forEach((e, i) => { const y = 520 + i * 118; g.font = `800 64px ${F}`; g.globalAlpha = .55; g.fillText(String(i + 1), 80, y); g.globalAlpha = 1; g.font = `700 44px ${F}`; let t = e[1]; while (g.measureText(t).width > 700 && t.length > 4) t = t.slice(0, -2); g.fillText(t === e[1] ? t : t + '…', 170, y - 12); g.font = `500 34px ${F}`; g.globalAlpha = .7; g.fillText((e[2] || '') + ' · ' + e[0] + ' lần', 170, y + 28); g.globalAlpha = 1; });
   if (!top.length) { g.font = `500 42px ${F}`; g.globalAlpha = .7; g.fillText('Chưa có lượt nghe nào. Hãy nghe thêm nhé!', 80, 540); g.globalAlpha = 1; }
   if (ta) { g.font = `700 46px ${F}`; g.fillText('Nghệ sĩ nghe nhiều nhất', 80, 1190); g.font = `800 64px ${F}`; let t = ta[0]; while (g.measureText(t).width > 920 && t.length > 4) t = t.slice(0, -2); g.fillText(t, 80, 1265); }
-  g.font = `600 38px ${F}`; g.globalAlpha = .85; g.fillText('Hit 1M · designed by', 80, 1370); const w = g.measureText('Hit 1M · designed by ').width; g.fillStyle = '#ff6b81'; g.fillText('♥', 80 + w, 1370); g.fillStyle = '#fff'; g.fillText(' papa Zin & Zen ', 80 + w + g.measureText('♥').width, 1370); const w2 = g.measureText(' papa Zin & Zen ').width; g.fillStyle = '#ff6b81'; g.fillText('♥', 80 + w + g.measureText('♥').width + w2, 1370);
+  g.font = `600 38px ${F}`; g.globalAlpha = .85; g.fillText('Hit 1M · designed by', 80, 1370); const w = g.measureText('Hit 1M · designed by ').width; g.fillStyle = '#fa2d48'; g.fillText('♥', 80 + w, 1370); g.fillStyle = '#fff'; g.fillText(' papa Zin & Zen ', 80 + w + g.measureText('♥').width, 1370); const w2 = g.measureText(' papa Zin & Zen ').width; g.fillStyle = '#fa2d48'; g.fillText('♥', 80 + w + g.measureText('♥').width + w2, 1370);
   return c;
 }
 $('#wrap-btn').onclick = () => {
@@ -1259,7 +1335,7 @@ $('#wrap-btn').onclick = () => {
   const o = document.createElement('div'); o.id = 'wrap-o'; o.innerHTML = `<div class="wrap-box"><img src="${url}" alt=""><div class="wrap-act"><button id="wrap-share">Chia sẻ ảnh</button><button id="wrap-close">Đóng</button></div></div>`;
   document.body.appendChild(o);
   $('#wrap-close').onclick = () => o.remove();
-  $('#wrap-share').onclick = () => c.toBlob(async (b) => { const f = new File([b], 'tong-ket-hit1m.png', { type: 'image/png' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Tổng kết Hit 1M' }); else { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); } } catch {} });
+  $('#wrap-share').onclick = () => c.toBlob(async (b) => { const f = new File([b], 'tong-ket-hit1m.png', { type: 'image/png' }); try { if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Tổng kết Hit 1M' }); else { const a = document.createElement('a'); a.href = url; a.download = f.name; a.click(); } } catch (e) { note(e); } });
 };
 
 /* chia sẻ app qua link, tùy chọn kèm playlist / ảnh đĩa */
@@ -1291,7 +1367,7 @@ $('#ctx').addEventListener('click', async (e) => {
     if (link.length > SHARE_MAX && photo) { photo = ''; link = await build(); note = 'Ảnh đĩa hơi lớn nên chưa kèm được vào link. '; }
     while (link.length > SHARE_MAX && list.length > 10) { list = list.slice(0, Math.floor(list.length * 0.7)); link = await build(); note = (note || '') + 'Link dài nên chỉ gửi ' + list.length + ' bài đầu. '; }
   }
-  try { if (navigator.share) await navigator.share({ title: 'Hit 1M', text: 'Mời bạn nghe nhạc cùng Hit 1M', url: link }); else { await navigator.clipboard.writeText(link); toast('Đã chép link. ' + note, 3500); return; } if (note) toast(note, 4500); } catch {}
+  try { if (navigator.share) await navigator.share({ title: 'Hit 1M', text: 'Mời bạn nghe nhạc cùng Hit 1M', url: link }); else { await navigator.clipboard.writeText(link); toast('Đã chép link. ' + note, 3500); return; } if (note) toast(note, 4500); } catch (e) { note(e); }
 });
 async function receiveShared(packed) {
   let d; try { d = await unpackData(packed); } catch { toast('Link chia sẻ không đọc được', 3000); return; }
@@ -1312,3 +1388,11 @@ $('#ctx').addEventListener('click', (e) => {
 });
 $('#recv-link').onclick = () => { toggleSheet(false); const t = (window.prompt('Dán link chia sẻ vào đây') || '').trim(); const i = t.indexOf('#s='); if (i < 0) { if (t) toast('Đây không phải link chia sẻ của Hit 1M', 2800); return; } receiveShared(t.slice(i + 3)); };
 if (location.hash.startsWith('#s=')) { const p = location.hash.slice(3); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => receiveShared(p), 600); }
+
+/* ---------- v50: chép nhật ký lỗi để gửi người sửa ---------- */
+$('#err-copy').onclick = async () => {
+  const log = LS.get('errlog', []) || [];
+  if (!log.length) { toast('Chưa ghi nhận lỗi nào', 2200); return; }
+  const txt = 'Hit 1M v50 – ' + navigator.userAgent + '\n' + log.map((x) => `${x.t}  ${x.w}  ${x.m}`).join('\n');
+  try { await navigator.clipboard.writeText(txt); toast('Đã chép ' + log.length + ' dòng lỗi', 2500); } catch (e) { note(e, 'chép nhật ký'); toast('Máy không cho chép tự động', 2500); }
+};
