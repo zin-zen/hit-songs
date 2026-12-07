@@ -398,10 +398,13 @@ $('#disc-file').onchange = (e) => {
     const m = Math.min(img.width, img.height);
     c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
     try { LS.set('disc-photo', c.toDataURL('image/jpeg', 0.82)); } catch { toast('Ảnh quá lớn'); }
-    URL.revokeObjectURL(url); refreshDisc(); toast('Đã đổi ảnh đĩa');
+    URL.revokeObjectURL(url); refreshDisc(); updateDiscReset(); toast('Đã đổi ảnh đĩa');
   };
   img.src = url; e.target.value = '';
 };
+// v52: quay lại ảnh gốc của đĩa nhạc (ảnh bìa bài hát) sau khi đã chọn ảnh riêng
+function updateDiscReset() { const b = $('#disc-reset'); if (b) b.hidden = !LS.get('disc-photo', ''); }
+if ($('#disc-reset')) $('#disc-reset').onclick = () => { LS.set('disc-photo', ''); refreshDisc(); updateDiscReset(); toast('Đã dùng lại ảnh gốc của đĩa nhạc'); };
 
 /* ---------- Màn hình lời ---------- */
 let wakeLock = null;
@@ -410,7 +413,7 @@ function openLyrics() { applyView(); $('#lv').hidden = false; document.body.clas
 function closeLyrics() { try { toggleSheet(false); } catch (e) { note(e); } $('#lv').hidden = true; document.body.classList.remove('lv-open'); try { wakeLock && wakeLock.release(); } catch (e) { note(e); } }
 document.addEventListener('visibilitychange', wake);
 $('#lv-close').onclick = closeLyrics;
-const toggleSheet = (on) => { $('#sheet').hidden = $('#sheet-bg').hidden = !on; };
+const toggleSheet = (on) => { $('#sheet').hidden = $('#sheet-bg').hidden = !on; if (on) try { updateDiscReset(); } catch (e) { note(e); } };
 $('#more-btn').onclick = () => toggleSheet($('#sheet').hidden);
 $('#sheet-bg').onclick = () => toggleSheet(false);
 $('#mini').onclick = (e) => { if (e.target.id !== 'mini-play') openLyrics(); };
@@ -1389,6 +1392,6 @@ if (location.hash.startsWith('#s=')) { const p = location.hash.slice(3); history
 $('#err-copy').onclick = async () => {
   const log = LS.get('errlog', []) || [];
   if (!log.length) { toast('Chưa ghi nhận lỗi nào', 2200); return; }
-  const txt = 'Hit 1M v51 – ' + navigator.userAgent + '\n' + log.map((x) => `${x.t}  ${x.w}  ${x.m}`).join('\n');
+  const txt = 'Hit 1M v52 – ' + navigator.userAgent + '\n' + log.map((x) => `${x.t}  ${x.w}  ${x.m}`).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Đã chép ' + log.length + ' dòng lỗi', 2500); } catch (e) { note(e, 'chép nhật ký'); toast('Máy không cho chép tự động', 2500); }
 };
