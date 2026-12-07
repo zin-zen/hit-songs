@@ -330,8 +330,7 @@ async function findBeats(song) {
     const vj = await vr.json(); if (!vr.ok) throw new Error((vj.error && vj.error.message) || vr.status);
     cand = (vj.items || []).map((v) => ({ id: v.id, title: v.snippet.title, duration: isoSec(v.contentDetails.duration) }));
   } catch (e) {
-    if (!isQuotaErr(e)) throw e;
-    try { cand = (await freeSearch(q)).map((v) => ({ id: v.id, title: v.title, duration: v.duration })); } catch { throw e; }
+    throw e; // v51: không còn tìm dự phòng khi hết lượt
   }
   const tol = Math.max(40, song.duration * 0.25), nn = normalize(name);
   const list = cand
@@ -593,12 +592,23 @@ const room = () => LS.get('room', '') || '';
 const roomUrl = () => 'https://ntfy.sh/hit1m-' + room();
 const doneQ = new Set(LS.get('pdone', []) || []);
 const newQid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// v51: kiểm tra mọi bài nhận từ phòng chung – chỉ giữ các trường cần, đúng định dạng, cắt độ dài
+const QID_RE = /^[a-z0-9]{6,24}$/, VID_RE = /^[\w-]{11}$/;
+function cleanEntry(e) {
+  if (!e || typeof e !== 'object' || !VID_RE.test(e.id) || !QID_RE.test(String(e.qid))) return null;
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n), num = (v) => (Number.isFinite(+v) && +v >= 0 ? +v : 0);
+  const kind = ['inst', 'ks', 'kd'].includes(e.kind) ? { kind: e.kind } : {};
+  return { id: e.id, qid: String(e.qid), title: str(e.title, 140), artist: str(e.artist, 80), who: str(e.who, 16),
+    thumb: 'https://i.ytimg.com/vi/' + e.id + '/mqdefault.jpg', likes: num(e.likes), duration: num(e.duration), published: str(e.published, 30), ...kind };
+}
 function qApply(ev) {
+  if (!ev || typeof ev !== 'object') return;
   let p = party();
-  if (ev.t === 'add' && ev.e && ev.e.qid) {
-    if (doneQ.has(ev.e.qid) || p.some((x) => x.qid === ev.e.qid)) return;
-    p.push(ev.e);
-  } else if (ev.t === 'del') { doneQ.add(ev.q); p = p.filter((x) => x.qid !== ev.q); }
+  if (ev.t === 'add') {
+    const e = cleanEntry(ev.e); if (!e) return;
+    if (doneQ.has(e.qid) || p.some((x) => x.qid === e.qid) || p.length >= 100) return;
+    p.push(e);
+  } else if (ev.t === 'del') { if (!QID_RE.test(String(ev.q))) return; doneQ.add(ev.q); p = p.filter((x) => x.qid !== ev.q); }
   else if (ev.t === 'clear') { p.forEach((x) => doneQ.add(x.qid)); p = []; }
   LS.set('party', p); LS.set('pdone', [...doneQ].slice(-300));
 }
@@ -637,13 +647,15 @@ function joinRoom(code) {
   LS.set('room', code); LS.set('roomlast', ''); LS.set('party', []); renderRoom(); renderParty(); pollRoom();
 }
 $('#room-new').onclick = () => {
-  const ch = 'abcdefghjkmnpqrstuvwxyz23456789'; let c = '';
-  for (let i = 0; i < 6; i++) c += ch[Math.floor(Math.random() * ch.length)];
+  // v51: mã 6 ký tự sinh bằng bộ tạo số ngẫu nhiên an toàn của trình duyệt
+  const ch = 'abcdefghjkmnpqrstuvwxyz23456789', rnd = crypto.getRandomValues(new Uint32Array(6)); let c = '';
+  for (let i = 0; i < 6; i++) c += ch[rnd[i] % ch.length];
   joinRoom(c); toast('Đã tạo phòng ' + c.toUpperCase() + '. Báo mã này cho mọi người nhập vào.', 4000);
 };
 $('#room-join').onclick = () => {
   const c = (window.prompt('Nhập mã phòng (6 ký tự)') || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (c.length >= 4) { joinRoom(c); toast('Đã vào phòng ' + c.toUpperCase(), 2500); }
+  if (c.length === 6) { joinRoom(c); toast('Đã vào phòng ' + c.toUpperCase(), 2500); }
+  else if (c) toast('Mã phòng gồm đúng 6 ký tự', 2500);
 };
 $('#room-leave').onclick = () => { LS.set('room', ''); LS.set('roomlast', ''); renderRoom(); toast('Đã rời phòng chung', 1800); };
 function renderParty() {
@@ -853,19 +865,8 @@ function cachePut(q, items) {
   const ks = Object.keys(c).sort((a, b) => c[b].t - c[a].t).slice(0, 10); const o = {}; ks.forEach((k) => (o[k] = c[k])); LS.set('qcache', o);
 }
 
-/* ---------- Tìm miễn phí khi hết lượt YouTube (Invidious / Piped, không cần khóa) ---------- */
-const FREE_INV = ['yewtu.be', 'inv.nadeko.net', 'invidious.nerdvpn.de', 'invidious.privacyredirect.com'];
-const FREE_PIPED = ['pipedapi.kavin.rocks', 'pipedapi.adminforge.de', 'api.piped.private.coffee'];
+/* v51: đã bỏ tìm dự phòng qua Invidious/Piped vì trái chính sách YouTube (lách hạn mức) */
 const isQuotaErr = (e) => /quota|exceeded|403/i.test(String((e && e.message) || e));
-async function freeSearch(q) {
-  const get = async (url, ms = 5000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); } };
-  const tries = [
-    ...FREE_INV.map((h) => get(`https://${h}/api/v1/search?type=video&q=${encodeURIComponent(q)}`).then((j) => { if (!Array.isArray(j) || !j.length) throw 0; return j.filter((x) => x.videoId).map((x) => ({ id: x.videoId, title: x.title, artist: String(x.author || '').replace(/\s*-\s*Topic$/i, ''), duration: x.lengthSeconds || 0, likes: 0, published: x.published ? new Date(x.published * 1000).toISOString() : '' })); })),
-    ...FREE_PIPED.map((h) => get(`https://${h}/search?filter=videos&q=${encodeURIComponent(q)}`).then((j) => { const a = j && j.items; if (!a || !a.length) throw 0; return a.filter((x) => x.url && /watch\?v=/.test(x.url)).map((x) => ({ id: x.url.split('v=')[1], title: x.title, artist: String(x.uploaderName || '').replace(/\s*-\s*Topic$/i, ''), duration: x.duration || 0, likes: 0, published: '' })); })),
-  ];
-  const res = await Promise.any(tries);
-  return res.map((s) => ({ ...s, thumb: 'https://i.ytimg.com/vi/' + s.id + '/mqdefault.jpg' })).filter((s) => s.duration >= 60 && s.duration <= 900);
-}
 async function searchOnline(q) {
   const key = window.YT_KEY;
   const st = $('#s-status');
@@ -894,13 +895,8 @@ async function searchOnline(q) {
     st.textContent = state.lists.online.length ? '' : 'Chỉ thấy video ngắn (Shorts) hoặc quá dài, không phù hợp.';
   } catch (err) {
     if (isQuotaErr(err)) {
-      st.textContent = 'Hết lượt YouTube hôm nay, đang tìm bằng nguồn dự phòng...';
-      try {
-        const list = await freeSearch(q);
-        if (list.length) { state.lists.online = list; fill('online', '#list-online'); $('#h-online').hidden = false; cachePut(q, list); st.textContent = 'Kết quả từ nguồn dự phòng (không tốn lượt YouTube).'; return; }
-      } catch (e) { note(e); }
       const h = new Date(Date.now() + 7 * 3600e3).getUTCHours();
-      st.textContent = 'Hôm nay đã hết lượt tìm trên YouTube và các nguồn dự phòng cũng không phản hồi. Lượt tìm có lại khoảng 15 giờ ' + (h >= 15 ? 'chiều mai' : 'chiều nay') + ' (giờ Việt Nam). Bạn vẫn dùng được các bài trong app và ô tìm "Trong app".';
+      st.textContent = 'Hôm nay đã hết lượt tìm trên YouTube. Lượt tìm có lại khoảng 15 giờ ' + (h >= 15 ? 'chiều mai' : 'chiều nay') + ' (giờ Việt Nam). Bạn vẫn dùng được các bài trong app và ô tìm "Trong app".';
     } else st.textContent = 'Không tìm được trên YouTube: ' + err.message;
   }
 }
@@ -1393,6 +1389,6 @@ if (location.hash.startsWith('#s=')) { const p = location.hash.slice(3); history
 $('#err-copy').onclick = async () => {
   const log = LS.get('errlog', []) || [];
   if (!log.length) { toast('Chưa ghi nhận lỗi nào', 2200); return; }
-  const txt = 'Hit 1M v50 – ' + navigator.userAgent + '\n' + log.map((x) => `${x.t}  ${x.w}  ${x.m}`).join('\n');
+  const txt = 'Hit 1M v51 – ' + navigator.userAgent + '\n' + log.map((x) => `${x.t}  ${x.w}  ${x.m}`).join('\n');
   try { await navigator.clipboard.writeText(txt); toast('Đã chép ' + log.length + ' dòng lỗi', 2500); } catch (e) { note(e, 'chép nhật ký'); toast('Máy không cho chép tự động', 2500); }
 };
