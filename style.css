@@ -618,3 +618,33 @@ body.lv-open #pages, body.lv-open #tabbar { visibility: hidden; }
 .wrap-box { max-width: 420px; width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 12px; }
 .wrap-box img { width: 100%; max-height: 68vh; object-fit: contain; border-radius: 22px; }
 .wrap-act { display: flex; gap: 10px; } .wrap-act button { flex: 1; border: 0; border-radius: 16px; padding: 14px; font: 700 17px system-ui, sans-serif; background: rgba(255,255,255,.16); color: #fff; } .wrap-act #wrap-share { background: #ff6b81; }
+
+/* ===================== v50 – chỉnh thẩm mỹ =====================
+   1) Một màu nhấn duy nhất: --accent (đỏ hồng #fa2d48)
+   2) Biểu tượng SVG thay emoji trên thẻ playlist                    */
+.tile i { right: 10px; top: 10px; width: 54px; height: 54px; font-size: 0; transform: rotate(-8deg); filter: none; opacity: .92; }
+.tile i svg { width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 4px 8px rgba(0,0,0,.25)); }
+.hscroll .tile i { width: 44px; height: 44px; }
+/* nút chính dùng màu nhấn thay vì đen/trắng */
+.act #ha-play, .act #ca-play, #hero-act #ha-play { background: var(--accent); color: #fff; }
+/* nút Tổng kết, nút trong hộp chia sẻ: bỏ dải hồng–tím, dùng màu nhấn */
+.lt-act #wrap-btn { background: var(--accent); color: #fff; }
+#ctx .ck input { accent-color: var(--accent); }
+#ctx .cx-list > button[data-sh], #ctx .cx-list > button[data-rc="go"] { background: var(--accent); }
+/* chip phòng chung: nền nhạt của màu nhấn để dễ đọc hơn */
+.room button { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+
+/* 3) Thanh điều hướng: có nhãn chữ, nền mờ dần che nội dung phía sau */
+#tabbar::before { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(96px + var(--sab)); z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg) 88%, transparent) 45%, var(--bg)); }
+#tabbar > button { width: 68px; height: 58px; border-radius: 22px; gap: 1px; align-content: center; }
+#tabbar > button span { display: block; font-size: 10.5px; font-weight: 600; line-height: 1; }
+#tabbar > button svg { width: 23px; height: 23px; }
+#tabbar > button.on { color: var(--accent); }
+@media (orientation: landscape) and (max-height: 520px) { #tabbar > button { width: 60px; } #tabbar > button span { display: none; } }
+
+/* 4) Thẻ thông báo khi chưa có dữ liệu */
+.empty-card { margin: 6px 16px 4px; padding: 20px 18px; border-radius: 20px; background: var(--card); display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 0 var(--line); }
+.empty-card b { font-size: 18px; }
+.empty-card span { color: var(--dim); font-size: 15px; }
+.empty-card button { align-self: flex-start; margin-top: 6px; border-radius: 999px; padding: 10px 18px; }
